@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InWords — карточки для запоминания слов</title>
+<style>
+  :root{
+    --cn:#E4002B; --cn-ink:#FFE100;
+    --ja:#D6004B;
+    --ko:#2B5CE6;
+    --ink:#111; --paper:#fff;
+    --green:#00CC66; --yellow:#FFCF00; --red:#FF4B4B;
+    --bar1:#1E3AE8; --bar2:#2E9BFF;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    font-family:Arial,'Microsoft YaHei','Segoe UI',sans-serif;
+    background:var(--paper); color:var(--ink);
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+  }
+  .screen{display:none; width:100%; max-width:640px; padding:18px 16px 40px; flex:1}
+  .screen.active{display:block; animation:fade .25s ease}
+  @keyframes fade{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+
+  /* ---------- menu ---------- */
+  .logo{font-size:46px; font-weight:900; text-align:center; margin:26px 0 2px; letter-spacing:-1px}
+.logo img{height:46px; width:auto; display:inline-block}
+  .logo span{color:var(--cn)}
+  .tag{text-align:center; color:#777; margin:0 0 30px; font-size:15px}
+  .langs{display:flex; flex-direction:column; gap:16px; margin-bottom:26px}
+  .lbtn{
+    display:flex; align-items:center; gap:16px; cursor:pointer;
+    border:3px solid var(--ink); border-radius:18px; background:var(--paper);
+    padding:14px 20px; font-size:30px; font-weight:900; text-align:left;
+    box-shadow:4px 4px 0 var(--ink); transition:transform .08s;
+  }
+  .lbtn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
+  .lbtn img{width:56px; height:38px; object-fit:cover; border:2px solid var(--ink); border-radius:5px; flex:none}
+  .lbtn .lname{flex:1}
+  .lbtn .lprog{font-size:15px; font-weight:700; color:#666; white-space:nowrap}
+  .lbtn.cn{background:var(--cn)} .lbtn.cn .lname{color:var(--cn-ink); text-shadow:2px 2px 0 #7a0016}
+  .lbtn.cn .lprog{color:#ffd7dd}
+  .lbtn.ja .lname{color:var(--ja)}
+  .lbtn.ko .lname{color:var(--ko)}
+  .menu-links{display:flex; justify-content:center; gap:18px}
+  .menu-links button{background:none; border:0; color:#999; font-size:14px; cursor:pointer; text-decoration:underline}
+
+  /* ---------- topbar ---------- */
+  .topbar{display:flex; align-items:center; gap:12px; margin-bottom:14px}
+  .icon-btn{
+    width:42px; height:42px; border:3px solid var(--ink); border-radius:12px; background:#fff;
+    font-size:20px; font-weight:900; cursor:pointer; flex:none; box-shadow:3px 3px 0 var(--ink);
+  }
+  .icon-btn:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink)}
+  .topbar .mini-flag{width:38px; height:26px; object-fit:cover; border:2px solid var(--ink); border-radius:4px; flex:none}
+  .topbar h2{margin:0; font-size:22px; font-weight:900; flex:1}
+  .mode{display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:#555; cursor:pointer; user-select:none}
+  .mode input{width:18px; height:18px; accent-color:var(--ink); cursor:pointer}
+
+  /* ---------- segments / settings ---------- */
+  .seg{display:inline-flex; border:2px solid var(--ink); border-radius:10px; overflow:hidden; background:#fff}
+  .seg button{border:0; background:#fff; padding:6px 14px; font-size:14px; font-weight:700; cursor:pointer; border-right:2px solid var(--ink)}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--ink); color:#fff}
+  .seg.wide{display:flex; width:100%}
+  .seg.wide button{flex:1; padding:10px 6px; font-size:14px}
+  .ex-seg{margin-bottom:14px}
+  .set-group{border:3px solid var(--ink); border-radius:16px; box-shadow:4px 4px 0 var(--ink); padding:14px 16px; margin-bottom:16px; background:#fff}
+  .set-group h4{margin:0 0 10px; font-size:16px}
+  .set-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0; font-size:14px; font-weight:700; flex-wrap:wrap}
+  .set-row .desc{font-size:12px; font-weight:400; color:#888; width:100%; margin-top:-4px}
+  .danger{width:100%; padding:13px; font-size:15px; font-weight:900; cursor:pointer; border:3px solid var(--ink); border-radius:14px; background:var(--red); color:#fff; box-shadow:4px 4px 0 var(--ink)}
+  .danger:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
+
+  /* ---------- progress bars ---------- */
+  .pbar{position:relative; height:26px; border:3px solid var(--ink); border-radius:14px; overflow:hidden; background:#fff; flex:1}
+  .pbar i{display:block; height:100%; background:linear-gradient(90deg,var(--bar1),var(--bar2)); transition:width .3s}
+  .pbar b{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:13px; color:#fff; text-shadow:1px 1px 2px rgba(0,0,0,.6)}
+  .cnt{font-size:15px; font-weight:900; white-space:nowrap; min-width:54px; text-align:right}
+
+  /* ---------- topics ---------- */
+  .topic-list{display:flex; flex-direction:column; gap:10px}
+  .topic{
+    display:flex; align-items:center; gap:12px; cursor:pointer; text-align:left;
+    border:3px solid var(--ink); border-radius:14px; background:#fff; padding:10px 14px;
+    box-shadow:3px 3px 0 var(--ink); font-size:15px;
+  }
+  .topic:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink)}
+  .topic .tname{flex:1; font-weight:700; line-height:1.25}
+  .topic .tnum{font-size:13px; font-weight:900; color:#666; white-space:nowrap}
+  .topic .wrong-badge{font-size:12px; font-weight:900; color:#fff; background:var(--red); border-radius:9px; padding:2px 7px; white-space:nowrap}
+  .topic .pbar{height:14px; width:100px; flex:none; border-width:2px}
+  .topic.all{background:#f2f6ff}
+  .topic.all .tname{font-size:17px}
+
+  /* ---------- cards / practice ---------- */
+  .stagewrap{display:flex; flex-direction:column; align-items:center; gap:14px}
+  .badge{position:relative; width:78px; height:52px; flex:none}
+  .badge img{width:78px; height:52px; object-fit:cover; border:3px solid var(--ink); border-radius:8px; display:block}
+  .badge b{
+    position:absolute; right:-6px; bottom:-8px; padding:2px 8px 3px;
+    background:linear-gradient(90deg,var(--bar1),var(--bar2)); color:#fff;
+    border:2px solid var(--ink); border-radius:9px; font-size:14px; letter-spacing:1px;
+    text-shadow:1px 1px 1px rgba(0,0,0,.5);
+  }
+  .chip{font-size:12px; color:#888; background:#f3f3f3; border-radius:9px; padding:4px 12px; max-width:90%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .card{
+    width:100%; min-height:300px; border:4px solid var(--ink); border-radius:22px;
+    background:#fff; box-shadow:6px 6px 0 var(--ink);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:26px 20px; text-align:center; cursor:pointer; position:relative;
+  }
+  .card .anim{animation:fade .22s ease}
+  .word{font-size:76px; font-weight:900; line-height:1.15; word-break:break-word}
+  .word.ja{font-size:60px} .word.ko{font-size:64px}
+  .read{font-size:30px; color:#666; margin-top:8px; font-weight:700}
+  .prd{display:block; font-size:13px; font-weight:700; color:#888; margin-top:3px; line-height:1.2}
+  .hint{font-size:14px; color:#aaa; margin-top:14px}
+  .ru{font-size:40px; font-weight:900; color:var(--ko); margin-bottom:4px}
+  .ex{font-size:15px; color:#555; white-space:pre-line; line-height:1.5; margin-top:14px; background:#f7f7f7; border:2px dashed #ccc; border-radius:12px; padding:10px 14px; max-width:100%}
+  .q{font-size:54px; font-weight:900; line-height:1.2}
+  .three{display:flex; flex-direction:column; gap:12px; width:100%}
+  .three .row{display:flex; align-items:center; justify-content:center; gap:12px; border:3px solid var(--ink); border-radius:14px; padding:8px 12px}
+  .three .row img{width:44px; height:30px; object-fit:cover; border:2px solid var(--ink); border-radius:4px; flex:none}
+  .three .row .t{font-size:32px; font-weight:900; flex:1; text-align:left; word-break:break-word}
+  .three .row .rd{font-size:16px; color:#666; font-weight:700; text-align:right; max-width:38%}
+  .front-lbl{font-size:13px; color:#bbb; position:absolute; top:12px; left:0; right:0}
+  .big-btn{
+    width:100%; max-width:420px; padding:16px; font-size:19px; font-weight:900; cursor:pointer;
+    border:3px solid var(--ink); border-radius:16px; background:var(--ink); color:#fff;
+    box-shadow:4px 4px 0 #999;
+  }
+  .big-btn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 #999}
+  .btns{display:flex; gap:14px; width:100%; max-width:420px}
+  .btn{
+    flex:1; padding:16px 8px; font-size:18px; font-weight:900; cursor:pointer;
+    border:3px solid var(--ink); border-radius:16px; box-shadow:4px 4px 0 var(--ink);
+  }
+  .btn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
+  .btn.know{background:var(--green)}
+  .btn.again{background:var(--yellow)}
+  .hidden{display:none !important}
+
+  /* ---------- speak button ---------- */
+  .speak{
+    width:54px; height:54px; border-radius:50%; border:3px solid var(--ink); background:#fff;
+    font-size:24px; cursor:pointer; box-shadow:3px 3px 0 var(--ink); flex:none; line-height:1;
+  }
+  .speak:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink)}
+  .speak.sm{width:40px; height:40px; font-size:17px; box-shadow:2px 2px 0 var(--ink)}
+  .srow{display:flex; align-items:center; gap:14px; margin-top:10px}
+
+  /* ---------- quiz ---------- */
+  .qcard{
+    width:100%; border:4px solid var(--ink); border-radius:22px; background:#fff;
+    box-shadow:6px 6px 0 var(--ink); padding:24px 18px; text-align:center;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  .qsub{font-size:14px; color:#999}
+  .opts-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; max-width:520px}
+  .opt{
+    padding:16px 10px; font-size:26px; font-weight:900; cursor:pointer; word-break:break-word;
+    border:3px solid var(--ink); border-radius:16px; background:#fff; box-shadow:4px 4px 0 var(--ink);
+  }
+  .opt.ru{font-size:20px}
+  .opt:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
+  .opt.correct{background:var(--green)}
+  .opt.wrong{background:var(--red); color:#fff}
+  .opts-grid.locked .opt{cursor:default; pointer-events:none}
+  .fb{font-size:20px; font-weight:900; min-height:26px}
+  .fb.ok{color:var(--green)} .fb.bad{color:var(--red)}
+  .sent{font-size:34px; font-weight:900; line-height:1.4}
+  .sent .blank{color:var(--bar1); border-bottom:5px solid var(--bar1); padding:0 6px}
+  .sent-pin{font-size:19px; color:#777; font-weight:700}
+  .sent-rus{font-size:20px; color:#555}
+
+  /* ---------- exercise picker ---------- */
+  .seg.ex-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border:0; background:none; width:100%; margin-bottom:14px; border-radius:0}
+  .seg.ex-grid button{border:3px solid var(--ink); border-radius:12px; box-shadow:3px 3px 0 var(--ink); padding:10px 4px; font-size:13px; background:#fff; text-align:center; border-right:0}
+  .seg.ex-grid button.on{background:var(--ink); color:#fff}
+  .speak.big{width:74px; height:74px; font-size:36px}
+
+  /* ---------- matching ---------- */
+  .match-cols{display:grid; grid-template-columns:1fr 1fr; gap:14px; width:100%; max-width:560px}
+  .mcol{display:flex; flex-direction:column; gap:10px}
+  .mitem{padding:13px 8px; font-size:22px; font-weight:900; cursor:pointer; border:3px solid var(--ink); border-radius:12px; background:#fff; box-shadow:3px 3px 0 var(--ink); text-align:center; word-break:break-word; font-family:inherit}
+  .mitem.ru{font-size:16px}
+  .mitem.sel{background:var(--yellow)}
+  .mitem.done{background:var(--green); opacity:.5; pointer-events:none; box-shadow:none}
+  .mitem.bad{background:var(--red); color:#fff}
+  .mhint{font-size:14px; color:#999}
+
+  /* ---------- classifier ---------- */
+  .opt.sel{background:var(--yellow)}
+  .opt.missed{background:#fff; border-color:var(--red); color:var(--red)}
+  .cat-name{font-size:30px; font-weight:900; line-height:1.2}
+
+  /* ---------- word image ---------- */
+  .wimg{width:100%; max-width:280px; height:150px; border:3px solid var(--ink); border-radius:14px; background:#f7f7f7; display:flex; align-items:center; justify-content:center; overflow:hidden; margin-bottom:8px; flex:none}
+  .wimg img{max-width:100%; max-height:100%; object-fit:contain; display:block}
+  .wimg .ph{font-size:64px; line-height:1}
+
+  /* ---------- audio match ---------- */
+  .mitem.aud{font-size:32px; padding:20px 8px}
+
+  /* ---------- stats ---------- */
+  .stats-table{width:100%; border-collapse:separate; border-spacing:0; border:3px solid var(--ink); border-radius:14px; overflow:hidden; box-shadow:4px 4px 0 var(--ink); font-size:14px; background:#fff}
+  .stats-table th,.stats-table td{border-bottom:2px solid var(--ink); border-right:2px solid var(--ink); padding:9px 6px; text-align:center}
+  .stats-table th:last-child,.stats-table td:last-child{border-right:0}
+  .stats-table tr:last-child td{border-bottom:0}
+  .stats-table th{background:var(--ink); color:#fff; font-size:13px}
+  .stats-table td:first-child{text-align:left; font-weight:900; background:#f5f5f5; font-size:13px}
+  .stats-table .num{font-weight:900; font-size:15px}
+  .stats-table .ans{font-size:11px; color:#888; font-weight:400; margin-top:2px}
+  .stats-note{font-size:13px; color:#888; margin:12px 2px; line-height:1.5}
+  .btn-mini{border:2px solid var(--ink); border-radius:8px; background:#fff; font-size:12px; font-weight:700; padding:5px 10px; cursor:pointer; box-shadow:2px 2px 0 var(--ink)}
+  .btn-mini:active{transform:translate(1px,1px); box-shadow:1px 1px 0 var(--ink)}
+  .vstat{font-size:13px; font-weight:900}
+  .vstat.ok{color:var(--green)} .vstat.warn{color:var(--red)}
+  .qsub.warn{color:var(--red); font-weight:700}
+  .topic .tnum.tot{font-size:11px; color:#999; font-weight:700}
+
+  /* ---------- writing ---------- */
+  .wrow{display:flex; gap:16px; width:100%; max-width:580px; align-items:flex-start; justify-content:center; flex-wrap:wrap}
+  .wbox{position:relative; width:300px; height:300px; flex:none; border:4px solid var(--ink); border-radius:18px; overflow:hidden; background:#fff; box-shadow:4px 4px 0 var(--ink); touch-action:none}
+  .wbox canvas{position:absolute; left:0; top:0; display:block}
+  .wbox canvas#wink{cursor:crosshair}
+  .wgrid{display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start; max-width:236px}
+  .wcell{position:relative; width:68px; height:68px; border:2px solid #ddd; border-radius:8px; background:#fff; padding:3px}
+  .wcell svg{width:100%; height:100%; display:block}
+  .wcell b{position:absolute; right:3px; bottom:1px; font-size:9px; color:#bbb; font-weight:700}
+  .wcell.cur{border-color:#F60; box-shadow:0 0 0 2px rgba(255,102,0,.3)}
+  .winfo{font-size:14px; font-weight:700; color:#666; min-height:20px; text-align:center}
+  .wbts{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
+  .wbts .btn-mini{font-size:14px; padding:9px 16px}
+
+  /* ---------- work with word ---------- */
+  .ww{width:100%; max-width:580px; display:flex; flex-direction:column; align-items:center; gap:0}
+  .ww-ttl{font-size:13px; font-weight:900; color:#999; letter-spacing:.5px; margin-top:18px; align-self:flex-start}
+  .ww-sents{display:flex; flex-direction:column; gap:14px; width:100%; margin-top:8px}
+  .ww-sent{border:3px solid var(--ink); border-radius:14px; background:#fff; box-shadow:3px 3px 0 var(--ink); padding:12px 14px 10px; position:relative}
+  .ww-role{position:absolute; top:-10px; left:12px; font-size:11px; font-weight:900; padding:2px 9px; border-radius:8px; border:2px solid var(--ink); color:#fff; text-shadow:1px 1px 0 rgba(0,0,0,.25)}
+  .ww-role.subj{background:#1E3AE8}
+  .ww-role.obj{background:#00AA55}
+  .ww-role.verb{background:#E4002B}
+  .ww-role.pred{background:#8B2FD6}
+  .ww-role.misc{background:#777}
+  .ww-zh{font-size:25px; font-weight:900; line-height:1.45; margin-top:4px}
+  .ww-pin{font-size:14px; color:#777; font-weight:700; margin-top:4px}
+  .ww-ru{font-size:15px; color:#555; margin-top:4px}
+  .ww-hl{background:#FFE100; border-radius:4px; padding:0 3px; color:inherit}
+  .ww-adj{display:flex; flex-direction:column; gap:9px; width:100%; margin-top:8px}
+  .ww-arow{display:flex; align-items:center; gap:12px; border:3px solid var(--ink); border-radius:12px; background:#fff; box-shadow:3px 3px 0 var(--ink); padding:8px 14px}
+  .ww-ah{font-size:24px; font-weight:900; flex:none}
+  .ww-acol{display:flex; flex-direction:column; min-width:0}
+  .ww-acol i{font-style:normal; font-size:12px; color:#888; font-weight:700}
+  .ww-acol b{font-size:15px; color:#333; font-weight:700}
+  .ww-note{font-size:13px; color:#999; margin-top:8px; align-self:flex-start}
+  .ww .wrow{max-width:100%}
+  .ww .wbox{width:240px; height:240px}
+  .ww .wgrid{max-width:190px}
+  .ww .wcell{width:56px; height:56px}
+  .ww .btns{margin-top:16px}
+
+  /* ---------- end / empty ---------- */
+  .endcard{width:100%; border:4px solid var(--ink); border-radius:22px; box-shadow:6px 6px 0 var(--ink); padding:34px 24px; text-align:center; background:#fff}
+  .endcard h3{font-size:34px; margin:0 0 10px}
+  .endcard p{font-size:17px; color:#555; margin:6px 0 22px; line-height:1.6}
+  .endcard .row2{display:flex; gap:12px}
+  .endcard .row2 button{flex:1}
+</style>
+</head>
+<body>
+
+<!-- ============ MENU ============ -->
+<section class="screen active" id="scr-menu">
+  <h1 class="logo"><img src="logo.png" alt="InWords"></h1>
+  <p class="tag">карточки для запоминания слов</p>
+  <div class="langs" id="langList"></div>
+  <div class="menu-links">
+    <button data-go="scr-stats">📊 Статистика</button>
+    <button data-go="scr-settings">⚙ Настройки</button>
+  </div>
+</section>
+
+<!-- ============ STATS ============ -->
+<section class="screen" id="scr-stats">
+  <div class="topbar">
+    <button class="icon-btn" data-go="scr-menu">←</button>
+    <h2>Статистика по режимам</h2>
+  </div>
+  <div id="statsBody"></div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section class="screen" id="scr-settings">
+  <div class="topbar">
+    <button class="icon-btn" data-go="scr-menu">←</button>
+    <h2>Настройки</h2>
+  </div>
+  <div class="set-group">
+    <h4>📚 Слов в словаре</h4>
+    <div class="set-row">
+      <span>Сколько слов доступно для изучения</span>
+      <span class="seg" data-k="limit">
+        <button data-v="100">100</button><button data-v="300">300</button><button data-v="2000">все</button>
+      </span>
+    </div>
+  </div>
+  <div class="set-group">
+    <h4>🔄 Режим повторения</h4>
+    <div class="set-row">
+      <span>Обычный</span>
+      <span class="seg" data-k="review">
+        <button data-v="normal">обычный</button><button data-v="interval">интервальный</button><button data-v="mistakes">только ошибки</button>
+      </span>
+      <span class="desc">обычный — все новые + выученные по расписанию. интервальный — слова, в которых ошибался, возвращаются раньше и стоят первыми. только ошибки — показываются только слова с ошибками, пока не ответишь правильно 2 раза подряд.</span>
+    </div>
+  </div>
+  <div class="set-group">
+    <h4>❓ Викторина</h4>
+    <div class="set-row">
+      <span>Направление</span>
+      <span class="seg" data-k="quizDir">
+        <button data-v="ru2w">русский → слово</button><button data-v="w2ru">слово → русский</button>
+      </span>
+    </div>
+    <div class="set-row">
+      <span>Вариантов ответа</span>
+      <span class="seg" data-k="quizOpts">
+        <button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button>
+      </span>
+    </div>
+  </div>
+  <div class="set-group">
+    <h4>🔊 Озвучка</h4>
+    <div class="set-row">
+      <span>Авто-озвучка слова</span>
+      <span class="seg" data-k="autoSpeak">
+        <button data-v="1">вкл</button><button data-v="0">выкл</button>
+      </span>
+    </div>
+    <div id="voiceList"></div>
+  </div>
+  <button class="danger" id="resetBtn">Сбросить весь прогресс</button>
+</section>
+
+<!-- ============ TOPICS ============ -->
+<section class="screen" id="scr-topics">
+  <div class="topbar">
+    <button class="icon-btn" data-go="scr-menu">←</button>
+    <img class="mini-flag" id="tFlag">
+    <h2 id="tTitle"></h2>
+    <label class="mode" title="показывать все три языка в карточке">
+      <input type="checkbox" id="modeAll"> 3 языка
+    </label>
+  </div>
+  <div class="seg ex-grid" data-k="exercise">
+    <button data-v="cards">🃏 Карточки</button>
+    <button data-v="quiz">❓ Викторина</button>
+    <button data-v="sentence" id="exSentence">🔍 В предложении</button>
+    <button data-v="dictation">🎧 Диктовка</button>
+    <button data-v="match">🔗 Сопоставление</button>
+    <button data-v="amatch">🔊 Аудио-викторина</button>
+    <button data-v="classifier">🏷 Классификатор</button>
+    <button data-v="write">✍️ Написание</button>
+    <button data-v="wordwork" id="exWordWork">🧩 Со словом</button>
+  </div>
+  <div class="topic-list" id="topicList"></div>
+</section>
+
+<!-- ============ PRACTICE ============ -->
+<section class="screen" id="scr-cards">
+  <div class="topbar">
+    <button class="icon-btn" id="quitBtn">←</button>
+    <div class="pbar"><i id="sessBar" style="width:0%"></i><b id="sessBarTxt"></b></div>
+    <span class="cnt" id="sessCnt"></span>
+  </div>
+  <div class="stagewrap" id="stage"></div>
+</section>
+
+<script src="data.js"></script>
+<script src="wordwork.js"></script>
+<script>
+(function(){
+'use strict';
+var D = window.INWORDS_DATA;
+var LS_KEY = 'inwords-v1';
+var INTERVALS = [1,3,7,14,30];          // days until next review by stage
+var LANGS = {
+  cn:{name:'Китайский', flag:'flags/cn.png', cls:'cn', tts:'zh-CN'},
+  ja:{name:'Японский',  flag:'flags/jp.png', cls:'ja', tts:'ja-JP'},
+  ko:{name:'Корейский', flag:'flags/kr.png', cls:'ko', tts:'ko-KR'}
+};
+var LANG_KEYS = ['cn','ja','ko'];
+var EXERCISES = [
+  {v:'cards',      icon:'🃏', name:'Карточки'},
+  {v:'quiz',       icon:'❓', name:'Викторина'},
+  {v:'sentence',   icon:'🔍', name:'В предложении'},
+  {v:'dictation',  icon:'🎧', name:'Диктовка'},
+  {v:'match',      icon:'🔗', name:'Сопоставление'},
+  {v:'amatch',     icon:'🔊', name:'Аудио-викторина'},
+  {v:'classifier', icon:'🏷', name:'Классификатор'},
+  {v:'write',      icon:'✍️', name:'Написание'},
+  {v:'wordwork',   icon:'🧩', name:'Работа со словом'}
+];
+function isMatchEx(ex){ return ex==='match' || ex==='amatch'; }
+
+/* ---------- state (migrates v1 in place) ---------- */
+function load(){
+  var base={prog:{cn:{},ja:{},ko:{}}, limit:300, mode:'single',
+    quizOpts:4, quizDir:'ru2w', review:'normal', autoSpeak:false, exercise:'cards', img:{}, imgv:2};
+  try{
+    var s=JSON.parse(localStorage.getItem(LS_KEY));
+    if(s && s.prog){
+      if(s.imgv!==2){ s.img={}; s.imgv=2; }   // старый кеш — картинки по русскому переводу, не соответствуют словам
+      for(var k in base){ if(s[k]===undefined) s[k]=base[k]; }
+      for(var i=0;i<LANG_KEYS.length;i++){
+        var p=s.prog[LANG_KEYS[i]]||{};
+        for(var n in p){
+          if(p[n].w===undefined)p[n].w=0;
+          if(p[n].c===undefined)p[n].c=0;
+          if(!p[n].e)p[n].e={};
+        }
+        s.prog[LANG_KEYS[i]]=p;
+      }
+      try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      return s;
+    }
+  }catch(e){}
+  return base;
+}
+var store = load();
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} }
+
+/* ---------- helpers ---------- */
+function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function addDays(ds,n){ var d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t;} return a; }
+function prog(lang){ return store.prog[lang]; }
+function rec(lang,n){ return prog(lang)[n]; }
+function isLearned(lang,n){ var r=rec(lang,n); return !!(r && r.s>=1); }
+function scopeWords(topicIdx){
+  var out=[];
+  for(var ti=0; ti<D.topics.length; ti++){
+    if(topicIdx>=0 && ti!==topicIdx) continue;
+    var w=D.topics[ti].w;
+    for(var i=0;i<w.length;i++){ if(w[i].n<=store.limit) out.push({w:w[i], ti:ti}); }
+  }
+  return out;
+}
+function statFor(lang, topicIdx, ex){
+  var sw=scopeWords(topicIdx), l=0, wr=0, all=0, ans=0;
+  for(var i=0;i<sw.length;i++){
+    var r=rec(lang, sw[i].w.n);
+    if(r && r.s>=1) all++;
+    if(ex){
+      if(r && r.e && r.e[ex]>=1) l++;
+      if(r && r.e) ans+=(r.e[ex]||0);
+    }else if(r && r.s>=1) l++;
+    if(r && r.w>0) wr++;
+  }
+  return {learned:l, total:sw.length, wrong:wr, overall:all, ans:ans};
+}
+function topicName(ti){ return D.topics[ti].t; }
+function pad4(n){ return String(n).padStart(4,'0'); }
+function targetParts(w, lang){
+  if(lang==='cn') return {main:w.h, rd:w.p};
+  var s = lang==='ja'? w.ja : w.ko;
+  var i = s.indexOf(' - ');
+  return i>0 ? {main:s.slice(0,i), rd:s.slice(i+3)} : {main:s, rd:''};
+}
+
+/* ---------- word images: своя папка words\ -> Wikipedia -> эмодзи темы ---------- */
+var TOPIC_EMOJI=['📖','🔢','🕐','🌦','👨‍👩‍👧','🧍','🍚','🍎','🐼','🛋','🍳','👕','🎨','📚','💼',
+  '🚌','🏙','🧭','😊','⚡','🌏','🤒','🏥','⚽','🎣','🧳','🏨','🛒','💲','🗂',
+  '📈','💻','📱','⛰','♻️','🎭','⭐','🎉','🖼','🔤','💬','✍️','🏃','🔍','🌡',
+  '➕','🧮','💊','💰'];
+function topicEmoji(ti){ return TOPIC_EMOJI[ti]||'📖'; }
+function imgQuery(r){
+  var q=String(r||'').split('/')[0].split('(')[0].split(' ')[0].trim();
+  return q.length>=2 ? q : '';
+}
+/* переводы, которым не стоит искать картинку на ru-wiki (глаголы/служебные — дают мимо) */
+var RU_STOP={'есть':1,'быть':1,'мочь':1,'хотеть':1,'делать':1,'идти':1,'знать':1,'видеть':1,
+  'говорить':1,'жить':1,'пить':1,'играть':1,'работать':1,'учить':1,'помогать':1,'класть':1,
+  'садить':1,'положить':1,'стоить':1,'нужно':1,'да':1,'нет':1,'вы':1,'он':1,'она':1,'оно':1,
+  'мы':1,'они':1,'я':1,'ты':1,'что':1,'как':1,'где':1,'когда':1,'сколько':1,'чем':1};
+/* слово на языке обучения — для поиска на вики того же языка */
+function wordQuery(w, lang){
+  var s;
+  if(lang==='cn') s=w.h;
+  else { s = lang==='ja'? w.ja : w.ko; var i=s.indexOf(' - '); if(i>0) s=s.slice(0,i); }
+  s = String(s||'').replace(/（[^）]*）/g,'').replace(/\([^)]*\)/g,'').trim();
+  return s.length>=1 ? s : '';
+}
+var WIKI_HOST={cn:'zh.wikipedia.org', ja:'ja.wikipedia.org', ko:'ko.wikipedia.org'};
+function tryLocalImg(src, cb){
+  var im=new Image();
+  im.onload=function(){ cb(true); };
+  im.onerror=function(){ cb(false); };
+  im.src=src;
+}
+function wikiImage(q, lang, exactOnly){
+  var host=WIKI_HOST[lang] || 'ru.wikipedia.org';
+  var s='https://'+host+'/w/api.php?action=opensearch&search='+encodeURIComponent(q)+
+        '&limit=8&format=json&origin=*';
+  return fetch(s).then(function(r){ return r.json(); }).then(function(j){
+    var titles=(j[1]||[]).filter(function(t){ return t.indexOf('(значения)')<0 && t.indexOf('消曖')<0; });
+    if(!titles.length) return null;
+    // приоритет: точное совпадение → «слово (пояснение)»/слово с пробелом → прочие префиксы
+    var ql=q.toLowerCase();
+    function rank(t){
+      var tl=t.toLowerCase();
+      if(tl===ql) return 0;
+      if(tl.indexOf(ql)===0){
+        var rest=tl.slice(ql.length);
+        return /^[\s(,（(]/.test(rest) ? 1 : 2;
+      }
+      return 3;
+    }
+    titles.sort(function(a,b){
+      var d=rank(a)-rank(b);
+      if(d) return d;
+      return a.length-b.length;   // «Виноград (ягода)» раньше «Виноградной улитки»
+    });
+    var s2='https://'+host+'/w/api.php?action=query&titles='+
+           titles.slice(0,8).map(encodeURIComponent).join('|')+
+           '&prop=pageimages&pithumbsize=500&format=json&origin=*';
+    return fetch(s2).then(function(r){ return r.json(); }).then(function(j2){
+      var pages=j2.query.pages;
+      // строгий отбор: только точное совпадение или статья «слово (пояснение)» —
+      // случайные статьи с картинкой («他莫昔ifen» к слову «他») не берём
+      var maxRank = exactOnly ? 0 : 1;
+      for(var t=0;t<titles.length;t++){
+        if(rank(titles[t])>maxRank) break;   // дальше в списке только мимо
+        for(var k in pages){
+          if(pages[k].title===titles[t] && pages[k].thumbnail){
+            return pages[k].thumbnail.source.split('?')[0];
+          }
+        }
+      }
+      return null;
+    });
+  }).catch(function(){ return null; });
+}
+function setImgCache(key, url){
+  if(!store.img) store.img={};
+  store.img[key]=url||''; save();
+  return url||null;
+}
+function loadWordImg(w, cb){
+  var key=String(w.n);
+  if(store.img && store.img[key]!==undefined){ cb(store.img[key]||null); return; }
+  tryLocalImg('words/'+key+'.png', function(ok){
+    if(ok){ cb(setImgCache(key, 'words/'+key+'.png')); return; }
+    tryLocalImg('words/'+encodeURIComponent(w.h)+'.png', function(ok2){
+      if(ok2){ cb(setImgCache(key, 'words/'+encodeURIComponent(w.h)+'.png')); return; }
+      // ищем на вики языка обучения по самому слову (苹果 -> фото яблока),
+      // а не по русскому переводу («вы» -> флаг Варшавы)
+      var q=wordQuery(w, curLang);
+      if(!q){ cb(setImgCache(key, '')); return; }
+      wikiImage(q, curLang).then(function(url){
+        if(url){ cb(setImgCache(key, url)); return; }
+        // фолбэк: русская вики по переводу — только если перевод однословный и не глагольный
+        var raw=String(w.r||'');
+        var qr=imgQuery(raw);
+        if(!qr || RU_STOP[qr.toLowerCase()] || /[\/,(]/.test(raw)){ cb(setImgCache(key, '')); return; }
+        wikiImage(qr, 'ru', true).then(function(u2){ cb(setImgCache(key, u2)); });
+      });
+    });
+  });
+}
+function attachImg(w){
+  var box=document.getElementById('wimg');
+  if(!box) return;
+  loadWordImg(w, function(url){
+    if(!url) return;                       // остаётся эмодзи-заглушка
+    var im=new Image();
+    im.onload=function(){
+      var b=document.getElementById('wimg');
+      // карточка могла смениться, пока грузилась картинка — не перезаписываем чужой бокс
+      if(b && b.getAttribute('data-n')===String(w.n)){ b.innerHTML=''; b.appendChild(im); }
+    };
+    im.onerror=function(){ setImgCache(String(w.n), ''); };  // кеш протух — в следующий раз заново
+    im.src=url;
+  });
+}
+
+/* ---------- TTS ---------- */
+var voices=[];
+var VOICE_KEYS={
+  cn:['chinese','huihui','xiaoxiao','yaoyao','kangkang'],
+  ja:['japanese','hattori','haruka','ayumi','ichiro','itoko'],
+  ko:['korean','shinji','yuna','minji','sunny','jihoon']
+};
+function initVoices(){
+  try{ voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }catch(e){ voices=[]; }
+  if(typeof curScreen!=='undefined' && curScreen==='scr-settings') renderSettings();
+}
+if(window.speechSynthesis){ initVoices(); window.speechSynthesis.onvoiceschanged = initVoices; }
+function findVoice(lang){
+  var tts=(LANGS[lang] && LANGS[lang].tts)||'';
+  if(!tts || !voices.length) return null;
+  var prefix=tts.slice(0,2), keys=VOICE_KEYS[lang]||[];
+  var exact=null, pref=null, named=null, i, j;
+  for(i=0;i<voices.length;i++){
+    var v=voices[i], vl=(v.lang||'').replace('_','-'), nm=(v.name||'').toLowerCase();
+    if(vl===tts && !exact) exact=v;
+    if(!pref && vl.indexOf(prefix)===0) pref=v;
+    if(!named){ for(j=0;j<keys.length;j++){ if(nm.indexOf(keys[j])>=0){ named=v; break; } } }
+  }
+  return exact||pref||named||null;
+}
+function speak(text, lang){
+  if(!window.speechSynthesis || !text) return;
+  try{
+    window.speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(String(text));
+    u.lang = (LANGS[lang] && LANGS[lang].tts) || 'ru-RU';
+    u.rate = 0.9;
+    var v=findVoice(lang);
+    if(v) u.voice=v;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+var TTS_TEST={cn:'苹果', ja:'りんご', ko:'사과'};   // «яблоко»
+
+/* ---------- navigation ---------- */
+var curScreen='scr-menu';
+function show(id){
+  var scr=document.querySelectorAll('.screen');
+  for(var i=0;i<scr.length;i++) scr[i].classList.remove('active');
+  document.getElementById(id).classList.add('active');
+  curScreen=id;
+  if(id==='scr-stats') renderStats();
+  if(id==='scr-settings') renderSettings();
+  window.scrollTo(0,0);
+}
+document.addEventListener('click', function(e){
+  var b=e.target.closest('[data-go]'); if(b) show(b.getAttribute('data-go'));
+});
+/* generic segmented settings (data-k / data-v) */
+document.addEventListener('click', function(e){
+  var b=e.target.closest('.seg[data-k] button'); if(!b) return;
+  var k=b.parentNode.getAttribute('data-k'), v=b.getAttribute('data-v');
+  if(k==='limit'||k==='quizOpts') store[k]=+v;
+  else if(k==='autoSpeak') store[k]=(v==='1');
+  else store[k]=v;
+  if(k==='exercise' && (store.exercise==='sentence'||store.exercise==='wordwork') && curLang!=='cn'){ store.exercise='cards'; }
+  save();
+  if(curScreen==='scr-settings') renderSettings();
+  if(curScreen==='scr-topics') renderTopics();
+});
+
+/* ---------- menu ---------- */
+function renderMenu(){
+  var html='';
+  for(var i=0;i<LANG_KEYS.length;i++){
+    var k=LANG_KEYS[i], L=LANGS[k], st=statFor(k,-1);
+    html+='<button class="lbtn '+L.cls+'" data-lang="'+k+'">'+
+      '<img src="'+L.flag+'" alt="'+k+'">'+
+      '<span class="lname">'+L.name+'</span>'+
+      '<span class="lprog">'+st.learned+' / '+st.total+'</span></button>';
+  }
+  document.getElementById('langList').innerHTML=html;
+}
+document.getElementById('langList').addEventListener('click', function(e){
+  var b=e.target.closest('[data-lang]'); if(!b) return;
+  curLang=b.getAttribute('data-lang');
+  if((store.exercise==='sentence'||store.exercise==='wordwork') && curLang!=='cn') store.exercise='cards';
+  renderTopics(); show('scr-topics');
+});
+
+/* ---------- settings ---------- */
+function renderSettings(){
+  var segs=document.querySelectorAll('#scr-settings .seg[data-k]');
+  for(var i=0;i<segs.length;i++){
+    var k=segs[i].getAttribute('data-k');
+    var val = (k==='autoSpeak') ? (store[k]?'1':'0') : String(store[k]);
+    var btns=segs[i].children;
+    for(var j=0;j<btns.length;j++){
+      btns[j].classList.toggle('on', btns[j].getAttribute('data-v')===val);
+    }
+  }
+  var vl=document.getElementById('voiceList');
+  if(vl){
+    var h='<div class="set-row"><span>Голоса для языков</span></div>';
+    for(var li=0; li<LANG_KEYS.length; li++){
+      var lk=LANG_KEYS[li], has=!!findVoice(lk);
+      h+='<div class="set-row"><span>'+LANGS[lk].name+'</span>'+
+         '<span style="display:flex; gap:8px; align-items:center">'+
+         '<span class="vstat '+(has?'ok">✓ голос есть':'warn">⚠ нет голоса')+'</span>'+
+         '<button class="btn-mini" data-test="'+lk+'">🔊 тест</button></span></div>';
+    }
+    h+='<span class="desc">нет голоса — слова молчат. Включите языковой пакет Windows (Настройки → Время и язык → Язык → Речь) либо откройте приложение в Microsoft Edge — в нём есть онлайн-голоса китайского/японского/корейского.</span>';
+    vl.innerHTML=h;
+  }
+}
+document.addEventListener('click', function(e){
+  var t=e.target.closest('[data-test]'); if(!t) return;
+  speak(TTS_TEST[t.getAttribute('data-test')] || '苹果', t.getAttribute('data-test'));
+});
+document.getElementById('resetBtn').addEventListener('click', function(){
+  if(confirm('Сбросить весь прогресс изучения?')){
+    store.prog={cn:{},ja:{},ko:{}}; save(); renderMenu(); renderSettings();
+  }
+});
+
+/* ---------- stats screen ---------- */
+function stCell(lang, ex){
+  var st=statFor(lang, -1, ex);
+  return '<td><span class="num">'+st.learned+'/'+st.total+'</span>'+
+    (st.ans? '<div class="ans">верных ответов: '+st.ans+'</div>' : '')+'</td>';
+}
+function renderStats(){
+  var h='<table class="stats-table"><tr><th>Режим</th>', i, j;
+  for(i=0;i<LANG_KEYS.length;i++){
+    var k=LANG_KEYS[i];
+    h+='<th><img src="'+LANGS[k].flag+'" style="width:24px;height:16px;object-fit:cover;border-radius:3px;vertical-align:middle;margin-right:5px">'+
+       LANGS[k].name+'</th>';
+  }
+  h+='</tr><tr><td>📚 Выучено всего</td>';
+  for(i=0;i<LANG_KEYS.length;i++){
+    var st=statFor(LANG_KEYS[i], -1);
+    h+='<td><span class="num">'+st.learned+'/'+st.total+'</span></td>';
+  }
+  h+='</tr>';
+  for(j=0;j<EXERCISES.length;j++){
+    var ex=EXERCISES[j];
+    h+='<tr><td>'+ex.icon+' '+ex.name+'</td>';
+    for(i=0;i<LANG_KEYS.length;i++) h+=stCell(LANG_KEYS[i], ex.v);
+    h+='</tr>';
+  }
+  h+='</table>'+
+     '<div class="stats-note">Слово считается выученным в режиме, если вы в нём ответили верно хотя бы раз. '+
+     'Чем чаще одно слово угадывается в разных режимах — тем крепче оно запоминается. '+
+     'Строка «Выучено всего» — сколько слов выучено хотя бы в одном режиме.</div>';
+  document.getElementById('statsBody').innerHTML=h;
+}
+
+/* ---------- topics ---------- */
+var curLang='cn';
+function renderTopics(){
+  document.getElementById('tFlag').src=LANGS[curLang].flag;
+  document.getElementById('tTitle').textContent=LANGS[curLang].name;
+  document.getElementById('modeAll').checked = store.mode==='all';
+  document.getElementById('exSentence').style.display = (curLang==='cn') ? '' : 'none';
+  document.getElementById('exWordWork').style.display = (curLang==='cn') ? '' : 'none';
+  if((store.exercise==='sentence'||store.exercise==='wordwork') && curLang!=='cn') store.exercise='cards';
+  var seg=document.querySelector('.ex-grid');
+  var btns=seg.children;
+  for(var i=0;i<btns.length;i++){
+    btns[i].classList.toggle('on', btns[i].getAttribute('data-v')===store.exercise);
+  }
+  var html='<button class="topic all" data-topic="-1">'+
+    '<span class="tname">📚 Все слова</span>'+ barHTML(statFor(curLang,-1,store.exercise))+'</button>';
+  for(var ti=0; ti<D.topics.length; ti++){
+    var st=statFor(curLang, ti, store.exercise);
+    if(st.total===0) continue;
+    html+='<button class="topic" data-topic="'+ti+'">'+
+      '<span class="tname">'+esc(topicName(ti))+'</span>'+
+      (st.wrong?'<span class="wrong-badge">✗'+st.wrong+'</span>':'')+
+      barHTML(st)+'</button>';
+  }
+  document.getElementById('topicList').innerHTML=html;
+}
+function barHTML(st){
+  var pct = st.total? Math.round(100*st.learned/st.total):0;
+  return '<span class="tnum">'+st.learned+'/'+st.total+'</span>'+
+    (st.overall!==undefined && st.overall!==st.learned ? '<span class="tnum tot">всего '+st.overall+'</span>' : '')+
+    '<span class="pbar"><i style="width:'+pct+'%"></i></span>';
+}
+document.getElementById('topicList').addEventListener('click', function(e){
+  var b=e.target.closest('[data-topic]'); if(!b) return;
+  startSession(store.exercise, +b.getAttribute('data-topic'));
+});
+document.getElementById('modeAll').addEventListener('change', function(){
+  store.mode=this.checked?'all':'single'; save();
+});
+
+/* ---------- progress scheduling ---------- */
+function scheduleKnow(lang, n, ex){
+  var r = rec(lang,n) || {s:0, w:0, c:0, e:{}};
+  r.s=(r.s||0)+1; r.c=(r.c||0)+1;
+  if(!r.e) r.e={};
+  if(ex) r.e[ex]=(r.e[ex]||0)+1;          // счётчик верных ответов в режиме
+  var base=INTERVALS[Math.min(r.s-1, INTERVALS.length-1)];
+  if(store.review==='interval' && r.w>0) base=Math.max(1, Math.ceil(base/(r.w+1)));
+  r.d=addDays(today(), base);
+  if(store.review==='mistakes' && r.c>=2){ r.w=0; r.c=0; }   // graduated: two correct in a row
+  prog(lang)[n]=r;
+  save();
+}
+function markWrong(lang, n){
+  var r = rec(lang,n) || {s:0, w:0, c:0, d:today()};
+  r.w=(r.w||0)+1; r.c=0; r.d=today();
+  prog(lang)[n]=r;
+  save();
+}
+
+/* ---------- session ---------- */
+var sess=null;
+function buildQueue(topicIdx){
+  var pool=scopeWords(topicIdx), t=today(), due=[], fresh=[], i;
+  for(i=0;i<pool.length;i++){
+    var n=pool[i].w.n, r=rec(curLang,n), item={w:pool[i].w, ti:pool[i].ti, again:0, rw:r?r.w:0};
+    if(store.review==='mistakes'){
+      if(r && r.w>0 && r.d<=t) due.push(item);
+    }else{
+      if(!r) fresh.push(item);
+      else if(r.d<=t) due.push(item);
+    }
+  }
+  due=shuffle(due);
+  if(store.review==='interval'){
+    due.sort(function(a,b){ return b.rw-a.rw; });   // words with mistakes come first
+  }
+  return due.concat(shuffle(fresh));
+}
+function startSession(ex, topicIdx){
+  if(ex==='sentence' && curLang!=='cn') ex='cards';
+  if(ex==='wordwork' && curLang!=='cn') ex='cards';
+  show('scr-cards');
+  if(isMatchEx(ex)){ startMatch(topicIdx, ex==='amatch'); return; }
+  if(ex==='classifier'){ startClassifier(topicIdx); return; }
+  var q=buildQueue(topicIdx);
+  sess={ex:ex, queue:q, total:q.length, topicIdx:topicIdx, know:0, wrong:0, opts:null};
+  if(sess.total===0) renderEmpty(); else renderCurrent();
+}
+function renderCurrent(){
+  if(sess.ex==='cards') renderCard();
+  else if(isMatchEx(sess.ex)) renderMatch();
+  else if(sess.ex==='classifier') renderClassifier();
+  else if(sess.ex==='write') renderWrite();
+  else if(sess.ex==='wordwork') renderWordWork();
+  else renderQuiz();
+}
+function updateBar(){
+  var left=sess ? (sess.queue ? sess.queue.length : (sess.left||0)) : 0;
+  var total=sess?sess.total:0;
+  var done=Math.max(0,total-left);
+  var pct=total?Math.round(100*done/total):0;
+  document.getElementById('sessBar').style.width=pct+'%';
+  document.getElementById('sessBarTxt').textContent = total? (done+' / '+total) : '';
+  document.getElementById('sessCnt').textContent = total? ('осталось '+left) : '';
+}
+function advance(){ if(sess.queue.length===0) renderEnd(); else renderCurrent(); }
+
+function renderEmpty(){
+  var msg, extra='';
+  if(store.review==='mistakes'){
+    msg='🎉 Слов с ошибками нет!<br>Переключите режим повторения в настройках или позанимайтесь в обычном режиме.';
+  }else{
+    msg='🎉 На сегодня всё!<br>Нет слов к повторению и новых в этом разделе.';
+    if((sess.ex==='cards'||sess.ex==='quiz'||sess.ex==='sentence'||sess.ex==='dictation'||
+        sess.ex==='write'||sess.ex==='wordwork') &&
+       scopeWords(sess.topicIdx).some(function(x){return !rec(curLang,x.w.n);}))
+      extra='<button class="btn know" data-act="fresh">Учить новые</button>';
+  }
+  var html='<div class="endcard"><h3>Готово</h3><p>'+msg+'</p>'+
+    '<div class="row2"><button class="btn" data-act="menu">К темам</button>'+extra+'</div></div>';
+  document.getElementById('stage').innerHTML=html;
+  updateBar();
+}
+
+/* ---------- cards ---------- */
+function frontHTML(card){
+  var w=card.w;
+  if(store.mode==='all'){
+    return '<div class="front-lbl">что это по-русски?</div>'+
+      '<div class="q anim">'+esc(w.r)+'</div>'+
+      '<div class="hint">нажмите, чтобы увидеть все языки</div>';
+  }
+  var p=targetParts(w,curLang);
+  return '<div class="wimg" id="wimg" data-n="'+card.w.n+'"><span class="ph">'+topicEmoji(card.ti)+'</span></div>'+
+    '<div class="word '+curLang+' anim">'+esc(p.main)+'</div>'+
+    (p.rd?'<div class="read anim">'+esc(p.rd)+'</div>':'')+
+    '<div class="srow"><button class="speak" data-speak="'+esc(p.main)+'" data-lang="'+curLang+'" title="произнести">🔊</button></div>'+
+    '<div class="hint">нажмите, чтобы перевернуть</div>';
+}
+function threeRow(lk, main, rd){
+  return '<div class="row"><img src="'+LANGS[lk].flag+'">'+
+    '<span class="t">'+esc(main)+'</span>'+
+    (rd?'<span class="rd">'+esc(rd)+'</span>':'')+
+    '<button class="speak sm" data-speak="'+esc(main)+'" data-lang="'+lk+'">🔊</button></div>';
+}
+function backHTML(card){
+  var w=card.w, h='';
+  if(store.mode==='all'){
+    h+='<div class="three anim">';
+    h+=threeRow('cn', w.h, w.p);
+    var pj=targetParts(w,'ja'), pk=targetParts(w,'ko');
+    h+=threeRow('ja', pj.main, pj.rd);
+    h+=threeRow('ko', pk.main, pk.rd);
+    h+='</div>';
+  }else{
+    h+='<div class="ru anim">'+esc(w.r)+'</div>';
+    if(curLang==='cn' && w.e) h+='<div class="ex anim">'+esc(w.e)+'</div>';
+  }
+  return h;
+}
+function renderCard(){
+  var card=sess.queue[0];
+  var html='<div class="badge"><img src="'+LANGS[curLang].flag+'"><b>'+pad4(card.w.n)+'</b></div>'+
+    '<div class="chip">'+esc(topicName(card.ti))+'</div>'+
+    '<div class="card" id="card" data-state="front">'+frontHTML(card)+'</div>'+
+    '<button class="big-btn" id="showBtn">Показать ответ</button>'+
+    '<div class="btns hidden" id="ansBtns">'+
+      '<button class="btn know" data-act="know">Знаю ✓</button>'+
+      '<button class="btn again" data-act="again">Ещё раз ↻</button>'+
+    '</div>';
+  document.getElementById('stage').innerHTML=html;
+  updateBar();
+  if(store.mode!=='all') attachImg(card.w);
+  if(store.autoSpeak && store.mode!=='all'){
+    var p=targetParts(card.w, curLang);
+    setTimeout(function(){ speak(p.main, curLang); }, 150);
+  }
+}
+function flip(){
+  var cardEl=document.getElementById('card');
+  if(!cardEl || cardEl.getAttribute('data-state')!=='front') return;
+  cardEl.setAttribute('data-state','back');
+  cardEl.innerHTML=backHTML(sess.queue[0]);
+  document.getElementById('showBtn').classList.add('hidden');
+  document.getElementById('ansBtns').classList.remove('hidden');
+}
+function answerCards(act){
+  if(!sess || !sess.queue.length) return;
+  var card=sess.queue.shift();
+  if(act==='know'){ scheduleKnow(curLang, card.w.n, 'cards'); sess.know++; }
+  else{
+    markWrong(curLang, card.w.n); sess.wrong++;
+    if(card.again<2){ card.again++; sess.queue.push(card); }
+  }
+  if(sess.queue.length===0) renderEnd(); else renderCurrent();
+}
+
+/* ---------- quiz / sentence ---------- */
+function optGetter(){
+  if(sess.ex==='sentence') return function(x){ return {t:x.h, rd:x.p}; };
+  if(sess.ex==='dictation') return function(x){ return {t:x.r}; };
+  if(store.quizDir==='w2ru') return function(x){ return {t:x.r}; };
+  return function(x){ var p=targetParts(x,curLang); return {t:p.main, rd:p.rd}; };
+}
+function makeOptions(w, get, count){
+  var pool=scopeWords(-1), seen={}, o0=get(w), opts=[{t:o0.t, rd:o0.rd, ok:true}], i;
+  seen[o0.t]=1;
+  var sh=shuffle(pool);
+  for(i=0;i<sh.length && opts.length<count;i++){
+    var o=get(sh[i].w);
+    if(!o.t || seen[o.t]) continue;
+    seen[o.t]=1; opts.push({t:o.t, rd:o.rd, ok:false});
+  }
+  return shuffle(opts);
+}
+function sentenceParts(w){
+  var lines=w.e.split('\n');
+  var sent=lines[0]||'', pin=lines[1]||'', rus=lines[2]||'';
+  var idx=sent.indexOf(w.h);
+  var blanked = idx>=0 ? (sent.slice(0,idx)+'____'+sent.slice(idx+w.h.length)) : sent;
+  return {sent:blanked, pin:pin, rus:rus, found:idx>=0};
+}
+function renderQuiz(){
+  var item=sess.queue[0], w=item.w;
+  var count=Math.min(store.quizOpts, Math.max(4, scopeWords(-1).length));
+  sess.opts=makeOptions(w, optGetter(), count);
+  var qhtml='';
+  if(sess.ex==='dictation'){
+    var p0=targetParts(w,curLang);
+    qhtml='<div class="qsub">прослушайте слово и выберите перевод</div>'+
+      '<button class="speak big" data-speak="'+esc(p0.main)+'" data-lang="'+curLang+'" title="произнести ещё раз">🔊</button>'+
+      (findVoice(curLang)? '' : '<div class="qsub warn">⚠ голос не установлен — слова молчат, см. «Настройки»</div>');
+  }else if(sess.ex==='sentence'){
+    var sp=sentenceParts(w);
+    qhtml='<div class="qsub">какое слово пропущено?</div>'+
+      '<div class="sent">'+(sp.found? esc(sp.sent).replace('____','<span class="blank">____</span>') : esc(sp.sent))+'</div>'+
+      (sp.pin?'<div class="sent-pin">'+esc(sp.pin)+'</div>':'')+
+      (sp.rus?'<div class="sent-rus">'+esc(sp.rus)+'</div>':'');
+  }else if(store.quizDir==='w2ru'){
+    var p=targetParts(w,curLang);
+    qhtml='<div class="qsub">что значит это слово?</div>'+
+      '<div class="q '+curLang+'">'+esc(p.main)+'</div>'+
+      (p.rd?'<div class="read">'+esc(p.rd)+'</div>':'')+
+      '<button class="speak" data-speak="'+esc(p.main)+'" data-lang="'+curLang+'">🔊</button>';
+  }else{
+    qhtml='<div class="qsub">как будет на '+LANGS[curLang].name.toLowerCase()+'?</div>'+
+      '<div class="q">'+esc(w.r)+'</div>';
+  }
+  var opts='';
+  for(var i=0;i<sess.opts.length;i++){
+    var cls = (sess.ex==='sentence' || sess.ex==='dictation' || store.quizDir==='w2ru') ? ' ru' : '';
+    var o=sess.opts[i];
+    opts+='<button class="opt'+cls+'" data-opt="'+i+'">'+esc(o.t)+
+      (o.rd ? '<span class="prd">'+esc(o.rd)+'</span>' : '')+'</button>';
+  }
+  var html='<div class="badge"><img src="'+LANGS[curLang].flag+'"><b>'+pad4(w.n)+'</b></div>'+
+    '<div class="chip">'+esc(topicName(item.ti))+'</div>'+
+    '<div class="qcard anim" id="qcard">'+qhtml+'</div>'+
+    '<div class="opts-grid" id="opts">'+opts+'</div>'+
+    '<div class="fb" id="fb"></div>';
+  document.getElementById('stage').innerHTML=html;
+  updateBar();
+  if(sess.ex==='dictation'){
+    var pd0=targetParts(w,curLang);
+    setTimeout(function(){ speak(pd0.main, curLang); }, 150);
+  }else if(store.autoSpeak && sess.ex!=='sentence' && store.quizDir==='w2ru'){
+    var pp=targetParts(w,curLang);
+    setTimeout(function(){ speak(pp.main, curLang); }, 150);
+  }
+}
+function pickOption(i){
+  if(!sess || sess.ex==='cards' || isMatchEx(sess.ex) || sess.ex==='classifier' || !sess.queue.length) return;
+  var grid=document.getElementById('opts');
+  if(!grid || grid.classList.contains('locked')) return;
+  var opt=sess.opts[i]; if(!opt) return;
+  grid.classList.add('locked');
+  var btns=grid.children;
+  var item=sess.queue.shift();
+  var fb=document.getElementById('fb');
+  if(sess.ex==='dictation'){
+    var qc=document.getElementById('qcard');
+    if(qc){ var pd=targetParts(item.w,curLang);
+      qc.innerHTML='<div class="q '+curLang+' anim">'+esc(pd.main)+'</div>'+
+        (pd.rd?'<div class="read anim">'+esc(pd.rd)+'</div>':'')+
+        '<div class="ru" style="font-size:26px">'+esc(item.w.r)+'</div>';
+    }
+    setTimeout(function(){ speak(pd.main, curLang); }, 250);
+  }
+  if(opt.ok){
+    btns[i].classList.add('correct');
+    fb.textContent='✓ верно!'; fb.className='fb ok';
+    scheduleKnow(curLang, item.w.n, sess.ex); sess.know++;
+    if(sess.ex==='sentence'){
+      setTimeout(function(){ speak(item.w.h, curLang); }, 250);
+    }
+    setTimeout(advance, 750);
+  }else{
+    btns[i].classList.add('wrong');
+    for(var j=0;j<sess.opts.length;j++){ if(sess.opts[j].ok){ btns[j].classList.add('correct'); break; } }
+    fb.textContent='✗ было: '+ (sess.ex==='sentence'? item.w.h :
+      (sess.ex==='dictation'? targetParts(item.w,curLang).main :
+      (store.quizDir==='ru2w'? targetParts(item.w,curLang).main : item.w.r)));
+    fb.className='fb bad';
+    markWrong(curLang, item.w.n); sess.wrong++;
+    if(item.again<2){ item.again++; sess.queue.push(item); }
+    setTimeout(advance, 1300);
+  }
+}
+
+/* ---------- matching ---------- */
+function startMatch(topicIdx, audio){
+  var pool=shuffle(scopeWords(topicIdx));
+  var chunks=[], cur=[], i, j;
+  for(i=0;i<pool.length;i++){
+    cur.push(pool[i]);
+    if(cur.length===5){ chunks.push(cur); cur=[]; }
+  }
+  if(cur.length){   // последний чанк добиваем случайными словами
+    var all=shuffle(scopeWords(-1)), guard=0;
+    while(cur.length<5 && guard<all.length){
+      var cand=all[guard++], dup=false;
+      for(j=0;j<cur.length;j++){ if(cur[j].w.n===cand.w.n){ dup=true; break; } }
+      if(!dup) cur.push(cand);
+    }
+    chunks.push(cur);
+  }
+  var total=0;
+  for(i=0;i<chunks.length;i++) total+=chunks[i].length;
+  sess={ex: audio?'amatch':'match', topicIdx:topicIdx, chunks:chunks, ci:0, chunk:[],
+        know:0, wrong:0, total:total, left:total,
+        selL:-1, selR:-1, done:{}, bad:null, rightOrder:[]};
+  if(total<2){ renderEmpty(); return; }
+  loadMatchChunk();
+}
+function loadMatchChunk(){
+  sess.chunk = sess.chunks[sess.ci] || [];
+  sess.done={}; sess.selL=-1; sess.selR=-1; sess.bad=null;
+  var idx=[], i;
+  for(i=0;i<sess.chunk.length;i++) idx.push(i);
+  sess.rightOrder=shuffle(idx);
+  renderMatch();
+}
+function renderMatch(){
+  var ch=sess.chunk||[], i, L='', R='';
+  var audio = sess.ex==='amatch';
+  for(i=0;i<ch.length;i++){
+    var p=targetParts(ch[i].w, curLang);
+    var st = sess.done[i]? ' done' : (sess.selL===i? ' sel' : (sess.bad && sess.bad[0]===i? ' bad':''));
+    L+= audio
+      ? '<button class="mitem aud'+st+'" data-li="'+i+'" title="прослушать">🔊</button>'
+      : '<button class="mitem'+st+'" data-li="'+i+'">'+esc(p.main)+
+        (p.rd? '<span class="prd">'+esc(p.rd)+'</span>' : '')+'</button>';
+  }
+  for(i=0;i<sess.rightOrder.length;i++){
+    var ci=sess.rightOrder[i];
+    var st2 = sess.done[ci]? ' done' : (sess.selR===i? ' sel' : (sess.bad && sess.bad[1]===ci? ' bad':''));
+    R+='<button class="mitem ru'+st2+'" data-ri="'+i+'">'+esc(ch[ci].w.r)+'</button>';
+  }
+  document.getElementById('stage').innerHTML=
+    '<div class="qsub">'+(audio? 'прослушайте и найдите перевод' : 'соедини слово и его перевод')+'</div>'+
+    '<div class="match-cols"><div class="mcol">'+L+'</div><div class="mcol">'+R+'</div></div>'+
+    '<div class="mhint">пара '+((sess.total-sess.left)+1)+' / '+sess.total+'</div>';
+  updateBar();
+}
+function matchSelectLeft(i){
+  if(!sess || !isMatchEx(sess.ex) || sess.bad || sess.done[i]) return;
+  sess.selL = (sess.selL===i? -1 : i);
+  if(sess.ex==='amatch' && sess.selL>=0){
+    var pp=targetParts(sess.chunk[i].w, curLang);
+    speak(pp.main, curLang);
+  }
+  renderMatch(); matchTry();
+}
+function matchSelectRight(j){
+  if(!sess || !isMatchEx(sess.ex) || sess.bad) return;
+  sess.selR = (sess.selR===j? -1 : j);
+  renderMatch(); matchTry();
+}
+function matchTry(){
+  if(sess.selL<0 || sess.selR<0) return;
+  var li=sess.selL, ci=sess.rightOrder[sess.selR];
+  if(li===ci){
+    sess.done[li]=1; sess.know++; sess.left--;
+    sess.selL=-1; sess.selR=-1;
+    scheduleKnow(curLang, sess.chunk[li].w.n, sess.ex);
+    if(sess.ex==='amatch'){   // подкрепление: после верной пары ещё раз произносим
+      var pa=targetParts(sess.chunk[li].w, curLang);
+      setTimeout(function(){ speak(pa.main, curLang); }, 300);
+    }
+    var allDone=true, k;
+    for(k=0;k<sess.chunk.length;k++){ if(!sess.done[k]){ allDone=false; break; } }
+    if(allDone){
+      sess.ci++;
+      if(sess.ci>=sess.chunks.length){ renderEnd(); return; }
+      loadMatchChunk(); return;
+    }
+    renderMatch();
+  }else{
+    sess.wrong++;
+    markWrong(curLang, sess.chunk[li].w.n);
+    markWrong(curLang, sess.chunk[ci].w.n);
+    sess.bad=[li,ci];
+    renderMatch();
+    setTimeout(function(){
+      if(!sess || !isMatchEx(sess.ex)) return;
+      sess.bad=null; sess.selL=-1; sess.selR=-1;
+      renderMatch();
+    }, 1100);
+  }
+}
+
+/* ---------- classifier ---------- */
+function catShort(t){ var i=t.lastIndexOf(' - '); return i>=0? t.slice(i+3) : t; }
+function startClassifier(topicIdx){
+  var qs=buildClassifierQuestions(topicIdx);
+  sess={ex:'classifier', topicIdx:topicIdx, qs:qs, qi:0,
+        know:0, wrong:0, total:qs.length, left:qs.length, locked:false};
+  if(!qs.length){ renderEmpty(); return; }
+  renderClassifier();
+}
+function buildClassifierQuestions(topicIdx){
+  var tis=[], ti, k, qs=[];
+  for(ti=0; ti<D.topics.length; ti++){
+    if(topicIdx>=0 && ti!==topicIdx) continue;
+    if(scopeWords(ti).length>=3) tis.push(ti);
+  }
+  if(!tis.length) return qs;
+  for(k=0;k<8;k++){
+    var t=tis[Math.floor(Math.random()*tis.length)];
+    var q=makeClassifierQ(t, tis);
+    if(q) qs.push(q);
+  }
+  return qs;
+}
+function makeClassifierQ(ti, tis){
+  var cnt=Math.min(Math.max(4, store.quizOpts), 8);
+  var all=shuffle(scopeWords(ti));
+  if(all.length<2) return null;
+  var corrN=Math.min(3+(Math.random()<0.5?1:0), cnt-1, all.length);
+  var corr=all.slice(0,corrN);
+  var opts=[], seen={}, k;
+  for(k=0;k<corr.length;k++){ opts.push({w:corr[k].w, ok:true}); seen[corr[k].w.n]=1; }
+  var poolAll=shuffle(scopeWords(-1));   // дистракторы — из любых других тем
+  for(k=0;k<poolAll.length && opts.length<cnt;k++){
+    if(poolAll[k].ti===ti) continue;
+    var n=poolAll[k].w.n;
+    if(seen[n]) continue;
+    seen[n]=1; opts.push({w:poolAll[k].w, ok:false});
+  }
+  if(opts.length<=corr.length) return null;
+  return {ti:ti, opts:shuffle(opts), sel:{}};
+}
+function renderClassifier(){
+  var q=sess.qs[sess.qi];
+  if(!q){ renderEnd(); return; }
+  sess.left=sess.qs.length-sess.qi;
+  var html='<div class="qcard anim">'+
+    '<div class="qsub">какие из этих — «'+esc(catShort(topicName(q.ti)))+'»?</div>'+
+    '<div class="mhint">можно выбрать несколько</div></div>'+
+    '<div class="opts-grid" id="opts">';
+  for(var i=0;i<q.opts.length;i++){
+    var p=targetParts(q.opts[i].w, curLang);
+    html+='<button class="opt'+(q.sel[i]?' sel':'')+'" data-cp="'+i+'">'+esc(p.main)+
+      (p.rd? '<span class="prd">'+esc(p.rd)+'</span>' : '')+'</button>';
+  }
+  html+='</div><button class="big-btn" data-submit>Ответить</button><div class="fb" id="fb"></div>';
+  document.getElementById('stage').innerHTML=html;
+  updateBar();
+}
+function clsToggle(i){
+  if(!sess || sess.ex!=='classifier' || sess.locked) return;
+  var q=sess.qs[sess.qi]; if(!q) return;
+  q.sel[i]=!q.sel[i];
+  var btn=document.querySelector('[data-cp="'+i+'"]');
+  if(btn) btn.classList.toggle('sel', !!q.sel[i]);
+}
+function clsSubmit(){
+  if(!sess || sess.ex!=='classifier' || sess.locked) return;
+  var q=sess.qs[sess.qi]; if(!q) return;
+  sess.locked=true;
+  var perfect=true, any=false, rightN=0, i;
+  for(i=0;i<q.opts.length;i++){
+    var o=q.opts[i], sel=!!q.sel[i];
+    var btn=document.querySelector('[data-cp="'+i+'"]');
+    if(o.ok && sel){ if(btn) btn.classList.add('correct'); scheduleKnow(curLang, o.w.n, 'classifier'); rightN++; any=true; }
+    else if(o.ok && !sel){ if(btn) btn.classList.add('missed'); markWrong(curLang, o.w.n); perfect=false; }
+    else if(!o.ok && sel){ if(btn) btn.classList.add('wrong'); markWrong(curLang, o.w.n); perfect=false; any=true; }
+  }
+  if(!any) perfect=false;
+  if(perfect) sess.know++; else sess.wrong++;
+  var fb=document.getElementById('fb');
+  if(fb){
+    if(perfect){ fb.textContent='✓ верно!'; fb.className='fb ok'; }
+    else{
+      var need=0;
+      for(i=0;i<q.opts.length;i++){ if(q.opts[i].ok) need++; }
+      fb.textContent='✗ верных: '+rightN+' из '+need;
+      fb.className='fb bad';
+    }
+  }
+  var sub=document.querySelector('[data-submit]');
+  if(sub){ sub.removeAttribute('data-submit'); sub.setAttribute('data-next','1'); sub.textContent='Дальше'; }
+}
+function clsNext(){
+  if(!sess || sess.ex!=='classifier') return;
+  sess.locked=false;
+  sess.qi++;
+  sess.left=sess.qs.length-sess.qi;
+  if(sess.qi>=sess.qs.length){ renderEnd(); return; }
+  renderClassifier();
+}
+
+/* ---------- end ---------- */
+function renderEnd(){
+  var html;
+  if(sess.ex==='cards'){
+    html='<div class="endcard"><h3>✅ Сессия завершена!</h3>'+
+      '<p>Выучено «знаю»: <b>'+sess.know+'</b><br>Повторено «ещё раз»: <b>'+sess.wrong+'</b></p>';
+  }else if(isMatchEx(sess.ex)){
+    html='<div class="endcard"><h3>🔗 Готово!</h3>'+
+      '<p>Соединено пар: <b>'+sess.know+'</b><br>Ошибок: <b>'+sess.wrong+'</b></p>';
+  }else if(sess.ex==='classifier'){
+    html='<div class="endcard"><h3>🏷 Готово!</h3>'+
+      '<p>Верных ответов: <b>'+sess.know+'</b> / '+sess.total+'<br>Ошибок: <b>'+sess.wrong+'</b></p>';
+  }else if(sess.ex==='write'){
+    html='<div class="endcard"><h3>✍️ Готово!</h3>'+
+      '<p>Слово записано от руки: <b>'+sess.know+'</b><br>Ошибок: <b>'+sess.wrong+'</b></p>';
+  }else if(sess.ex==='wordwork'){
+    html='<div class="endcard"><h3>🧩 Готово!</h3>'+
+      '<p>Слов проработано: <b>'+sess.know+'</b><br>Ошибок: <b>'+sess.wrong+'</b></p>';
+  }else{
+    html='<div class="endcard"><h3>🏆 Викторина завершена!</h3>'+
+      '<p>Верных ответов: <b>'+sess.know+'</b><br>Ошибок: <b>'+sess.wrong+'</b></p>';
+  }
+  html+='<div class="row2">'+
+    '<button class="btn know" data-act="restart">Ещё раз</button>'+
+    '<button class="btn" data-act="menu">К темам</button>'+
+    '</div></div>';
+  document.getElementById('stage').innerHTML=html;
+  updateBar();
+  renderMenu();
+}
+
+/* ================= ✍️ НАПИСАНИЕ (поэтапные черты) ================= */
+var STROKE_CACHE={};
+function strokeData(ch){
+  if(STROKE_CACHE[ch]!==undefined) return Promise.resolve(STROKE_CACHE[ch]);
+  var url='https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/'+encodeURIComponent(ch)+'.json';
+  return fetch(url).then(function(r){ return r.ok?r.json():null; })
+    .then(function(d){
+      var ok = d && d.strokes && d.medians && d.strokes.length && d.strokes.length===d.medians.length;
+      STROKE_CACHE[ch] = ok ? d : null;
+      return STROKE_CACHE[ch];
+    })
+    .catch(function(){ STROKE_CACHE[ch]=null; return null; });
+}
+function hanziChars(s){
+  var out=[], i, c; s=String(s||'');
+  for(i=0;i<s.length;i++){
+    c=s.charAt(i);
+    if(/[㐀-鿿鿿぀-ゟ゠-ヿ가-힯]/.test(c)) out.push(c);
+  }
+  return out;
+}
+/* данные черт в системе y-вверх (нижняя черта 上 имеет y≈96) — на холсте переворачиваем */
+function createWriter(cfg){
+  var size=cfg.size||300, dpr=window.devicePixelRatio||1;
+  var base=cfg.base, ink=cfg.ink;
+  base.width=ink.width=Math.round(size*dpr);
+  base.height=ink.height=Math.round(size*dpr);
+  base.style.width=ink.style.width=size+'px';
+  base.style.height=ink.style.height=size+'px';
+  var bctx=base.getContext('2d'), ictx=ink.getContext('2d');
+  bctx.scale(dpr,dpr); ictx.scale(dpr,dpr);
+  ictx.lineCap='round'; ictx.lineJoin='round';
+  var pad=size*0.06, inner=size-pad*2, k=inner/1024;
+  var st={chars:cfg.chars, ci:0, data:null, si:0, pts:[], fails:0, hint:false,
+          paths:[], done:false, drawing:false, flash:false, loading:true};
+
+  function emit(){ if(cfg.onProgress) cfg.onProgress(st); }
+  function msg(t, ok){ if(cfg.onMsg) cfg.onMsg(t, !!ok); }
+  function alive(){ return !cfg.sref || sess===cfg.sref; }
+  function xf(ctx){ ctx.translate(pad, pad+inner); ctx.scale(k,-k); }
+
+  function drawBase(){
+    bctx.clearRect(0,0,size,size);
+    if(!st.data){   // фолбэк: серый шаблон из шрифта
+      bctx.fillStyle='#e6e6e6';
+      bctx.font='900 '+Math.round(size*0.78)+'px "Microsoft YaHei","Yu Gothic UI","Malgun Gothic","Segoe UI",sans-serif';
+      bctx.textAlign='center'; bctx.textBaseline='middle';
+      bctx.fillText(st.chars[st.ci], size/2, size/2+size*0.04);
+      return;
+    }
+    bctx.save(); xf(bctx);
+    for(var i=0;i<st.paths.length;i++){
+      bctx.fillStyle = i<st.si ? '#111' : '#e6e6e6';   // пройденные чёрные, остальные серые
+      bctx.fill(st.paths[i]);
+    }
+    bctx.restore();
+  }
+  function drawInk(){
+    ictx.clearRect(0,0,size,size);
+    if(st.data && st.hint && st.si<st.paths.length){   // подсказка: текущая черта полупрозрачным красным
+      ictx.save(); xf(ictx);
+      ictx.fillStyle='rgba(228,0,43,.30)';
+      ictx.fill(st.paths[st.si]);
+      ictx.restore();
+    }
+    if(st.pts.length){
+      ictx.strokeStyle = st.flash ? '#FF4B4B' : '#111';
+      ictx.lineWidth=16;
+      ictx.beginPath();
+      for(var i=0;i<st.pts.length;i++){
+        var p=st.pts[i], nx=st.pts[i+1];
+        if(i===0 || p.br) ictx.moveTo(p.x, p.y);
+        else ictx.lineTo(p.x, p.y);
+        if((i===0 || p.br) && (!nx || nx.br)) ictx.lineTo(p.x+.01, p.y);   // одиночная точка
+      }
+      ictx.stroke();
+    }
+  }
+  function renderGrid(){
+    if(!cfg.grid) return;
+    if(!st.data || !st.paths.length){ cfg.grid.innerHTML=''; cfg.grid.style.display='none'; return; }
+    cfg.grid.style.display='';
+    var n=Math.min(st.paths.length, 24), h='', i, j;
+    for(j=0;j<n;j++){
+      var fills='';
+      for(i=0;i<=j;i++){
+        fills+='<path d="'+st.data.strokes[i]+'" fill="'+
+          (i<st.si ? '#111' : (i===st.si ? '#F60' : '#d8d8d8'))+'"/>';
+      }
+      h+='<div class="wcell'+(j===st.si?' cur':'')+'">'+
+         '<svg viewBox="0 0 1024 1024"><g transform="translate(0,1024) scale(1,-1)">'+fills+'</g></svg>'+
+         '<b>'+(j+1)+'</b></div>';
+    }
+    if(st.paths.length>24) h+='<div class="wcell"><b>…'+st.paths.length+'</b></div>';
+    cfg.grid.innerHTML=h;
+  }
+  function segDist(p,a,b){
+    var dx=b.x-a.x, dy=b.y-a.y, L=dx*dx+dy*dy;
+    var t = L ? ((p.x-a.x)*dx+(p.y-a.y)*dy)/L : 0;
+    t=t<0?0:(t>1?1:t);
+    var ex=a.x+t*dx-p.x, ey=a.y+t*dy-p.y;
+    return Math.sqrt(ex*ex+ey*ey);
+  }
+  function minDist(p, pts){
+    var best=1e9, i;
+    if(pts.length===1) return Math.sqrt((p.x-pts[0].x)*(p.x-pts[0].x)+(p.y-pts[0].y)*(p.y-pts[0].y));
+    for(i=1;i<pts.length;i++){ var d=segDist(p,pts[i-1],pts[i]); if(d<best) best=d; }
+    return best;
+  }
+  function targetPts(){   // осевая линия текущей черты -> экранные точки (шаг ~8px)
+    var m=st.data.medians[st.si], out=[], i, j;
+    for(i=0;i<m.length-1;i++){
+      var a={x:pad+m[i][0]*k, y:pad+inner-m[i][1]*k};
+      var b={x:pad+m[i+1][0]*k, y:pad+inner-m[i+1][1]*k};
+      var len=Math.sqrt((b.x-a.x)*(b.x-a.x)+(b.y-a.y)*(b.y-a.y));
+      var steps=Math.max(1, Math.round(len/8));
+      for(j=0;j<steps;j++) out.push({x:a.x+(b.x-a.x)*j/steps, y:a.y+(b.y-a.y)*j/steps});
+    }
+    if(m.length) out.push({x:pad+m[m.length-1][0]*k, y:pad+inner-m[m.length-1][1]*k});
+    return out;
+  }
+  function acceptStroke(){
+    st.si++; st.pts=[]; st.fails=0; st.hint=false; st.flash=false;
+    drawBase(); drawInk(); renderGrid(); emit();
+    if(st.si>=st.paths.length) charDone();
+  }
+  function rejectStroke(){
+    st.fails++;
+    if(cfg.onReject) cfg.onReject();
+    if(st.fails>=4){ msg('черта принята с подсказкой'); acceptStroke(); return; }
+    st.hint = st.fails>=2;
+    st.flash=true; drawInk();
+    var keep=st.pts;
+    setTimeout(function(){ if(st.pts===keep){ st.pts=[]; st.flash=false; drawInk(); emit(); } }, 450);
+    msg(st.fails>=2 ? 'мимо — шаблон черты подсвечен' : 'мимо, попробуйте ещё раз');
+  }
+  function grade(){
+    if(!st.data || st.si>=st.paths.length || !st.pts.length) return;
+    var tp=targetPts(), hit=0, thr=Math.max(14, size*0.075), i;
+    for(i=0;i<tp.length;i++){ if(minDist(tp[i], st.pts)<=thr) hit++; }
+    if(tp.length && hit/tp.length>=0.68) acceptStroke();
+    else rejectStroke();
+  }
+  function checkFree(){   // фолбэк (кана/хангыль): покрытие серого шаблона нарисованным
+    if(st.data || st.loading || st.done) return;
+    var bd=bctx.getImageData(0,0,base.width,base.height).data;
+    var id=ictx.getImageData(0,0,ink.width,ink.height).data;
+    var T=0,U=0,I=0,i;
+    for(i=3;i<bd.length;i+=4){
+      var t=bd[i]>30, u=id[i]>30;
+      if(t)T++; if(u)U++; if(t&&u)I++;
+    }
+    if(!T || U<T*0.02){ msg('сначала обведите символ'); return; }
+    var c1=I/T, c2=I/U;
+    if(c1>=0.30 && c2>=0.45){
+      bctx.drawImage(ink, 0, 0, size, size);   // запекаем след чёрным
+      ictx.clearRect(0,0,size,size);
+      msg('✓ покрытие '+Math.round(c1*100)+'%', true);
+      charDone();
+    }else{
+      msg('покрытие '+Math.round(c1*100)+'% — рисуйте строго по серому шаблону');
+    }
+  }
+  function charDone(){
+    st.ci++; st.pts=[]; st.flash=false;
+    if(st.ci>=st.chars.length){ st.done=true; if(cfg.onDone) cfg.onDone(); return; }
+    setTimeout(function(){ if(alive() && !st.done) loadChar(); }, 550);
+  }
+  function loadChar(){
+    st.loading=true; st.data=null; st.si=0; st.pts=[]; st.fails=0; st.hint=false; st.paths=[]; st.flash=false;
+    drawInk(); emit();
+    strokeData(st.chars[st.ci]).then(function(d){
+      if(!alive()) return;
+      st.loading=false; st.data=d;
+      st.paths = d ? d.strokes.map(function(s){ return new Path2D(s); }) : [];
+      drawBase(); renderGrid(); emit();
+    });
+  }
+  function pt(e){
+    var r=ink.getBoundingClientRect();
+    return {x:(e.clientX-r.left)*(size/r.width), y:(e.clientY-r.top)*(size/r.height)};
+  }
+  ink.addEventListener('pointerdown', function(e){
+    if(st.done || st.loading) return;
+    e.preventDefault();
+    try{ ink.setPointerCapture(e.pointerId); }catch(err){}
+    st.drawing=true; st.flash=false;
+    var sp=pt(e);
+    if(st.data) st.pts=[sp];            // режим черт: новый штрих начинается заново
+    else{ sp.br=true; st.pts.push(sp); } // фолбэк: накапливаем несколько штрихов
+    drawInk();
+  });
+  ink.addEventListener('pointermove', function(e){
+    if(!st.drawing) return;
+    var p=pt(e), last=st.pts[st.pts.length-1];
+    if(Math.abs(p.x-last.x)+Math.abs(p.y-last.y)<1.5) return;
+    st.pts.push(p); drawInk();
+  });
+  function endDraw(){
+    if(!st.drawing) return;
+    st.drawing=false;
+    if(st.data && st.si<st.paths.length) grade();
+    // фолбэк: след остаётся на холсте до нажатия «Готово»
+  }
+  ink.addEventListener('pointerup', endDraw);
+  ink.addEventListener('pointercancel', endDraw);
+  loadChar();
+  var api = {
+    state:st,
+    clear:function(){ st.pts=[]; st.flash=false; drawInk(); msg(''); },
+    hint:function(){ if(st.data){ st.hint=true; drawInk(); } },
+    check:checkFree
+  };
+  window.__writer=api;
+  return api;
+}
+var writer=null;
+function wInfo(st){
+  var el=document.getElementById('winfo'); if(!el) return;
+  if(st.loading){ el.textContent='загрузка шаблона черт…'; }
+  else{
+    var t='';
+    if(st.chars.length>1) t+='символ '+(st.ci+1)+'/'+st.chars.length+' · ';
+    t += st.data ? ('черта '+(st.si+1)+' из '+st.paths.length+' — ведите мышкой чёрным') : 'обведите серый шаблон мышкой';
+    el.textContent=t;
+  }
+  var okb=document.getElementById('wok'), hb=document.getElementById('whint');
+  if(okb) okb.classList.toggle('hidden', !(!st.data && !st.loading));
+  if(hb) hb.classList.toggle('hidden', !st.data);
+}
+function wBind(onDone){
+  document.getElementById('wclear').addEventListener('click', function(){ if(writer) writer.clear(); });
+  document.getElementById('whint').addEventListener('click', function(){ if(writer) writer.hint(); });
+  document.getElementById('wok').addEventListener('click', function(){ if(writer) writer.check(); });
+}
+function renderWrite(){
+  var item=sess.queue[0], w=item.w;
+  var p=targetParts(w,curLang);
+  var chars=hanziChars(p.main);
+  if(!chars.length) chars=[String(p.main||'字').charAt(0)];
+  var html='<div class="badge"><img src="'+LANGS[curLang].flag+'"><b>'+pad4(w.n)+'</b></div>'+
+    '<div class="chip">'+esc(topicName(item.ti))+'</div>'+
+    '<div class="qcard anim">'+
+      '<div class="qsub">напишите иероглиф поэтапно — мышкой, чёрным поверх шаблона</div>'+
+      '<div class="q '+curLang+'">'+esc(p.main)+'</div>'+
+      (p.rd?'<div class="read">'+esc(p.rd)+'</div>':'')+
+      '<div class="ru" style="font-size:26px">'+esc(w.r)+'</div>'+
+      '<button class="speak" data-speak="'+esc(p.main)+'" data-lang="'+curLang+'" title="произнести">🔊</button>'+
+    '</div>'+
+    '<div class="wrow">'+
+      '<div class="wbox"><canvas id="wbase"></canvas><canvas id="wink"></canvas></div>'+
+      '<div class="wgrid" id="wgrid"></div>'+
+    '</div>'+
+    '<div class="winfo" id="winfo"></div>'+
+    '<div class="wbts">'+
+      '<button class="btn-mini" id="wclear">🧹 Очистить</button>'+
+      '<button class="btn-mini hidden" id="whint">💡 Подсказка</button>'+
+      '<button class="btn-mini hidden" id="wok">✓ Готово</button>'+
+    '</div>'+
+    '<div class="fb" id="fb"></div>';
+  document.getElementById('stage').innerHTML=html;
+  updateBar();
+  writer=createWriter({
+    base:document.getElementById('wbase'), ink:document.getElementById('wink'),
+    grid:document.getElementById('wgrid'), chars:chars, size:300, sref:sess,
+    onProgress:wInfo,
+    onMsg:function(t, ok){ var f=document.getElementById('fb'); if(f){ f.textContent=t; f.className='fb '+(ok?'ok':'bad'); } },
+    onReject:function(){ if(sess && sess.ex==='write') sess.wrong++; },
+    onDone:function(){ writeDone(item); }
+  });
+  wBind();
+  if(store.autoSpeak) setTimeout(function(){ speak(p.main, curLang); }, 150);
+}
+function writeDone(item){
+  var f=document.getElementById('fb');
+  if(f){ f.textContent='✓ Отлично, слово записано!'; f.className='fb ok'; }
+  var wi=document.getElementById('winfo'); if(wi) wi.textContent='';
+  if(sess && sess.queue[0]===item){ sess.queue.shift(); sess.know++; scheduleKnow(curLang, item.w.n, 'write'); }
+  var mySess=sess;
+  setTimeout(function(){
+    if(sess!==mySess) return;
+    if(!sess.queue.length) renderEnd(); else renderCurrent();
+  }, 1100);
+}
+
+/* ================= 🧩 РАБОТА СО СЛОВОМ ================= */
+function wwShort(r){ return String(r||'').split(/[/(]/)[0].replace(/\s+/g,' ').trim(); }
+var WW_VERB_TOPICS={19:1,41:1,42:1};
+var WW_CONJ_H={'因为':1,'所以':1,'但是':1,'可是':1,'虽然':1,'如果':1,'只要':1,'而且':1,'或者':1,'不但':1,'因此':1,'于是':1,'不过':1};
+var WW_ADJ_EXC={'герой':1,'слой':1,'гений':1};
+var WW_INTERROG_H={'怎么':1,'什么':1,'谁':1,'哪':1,'哪里':1,'哪儿':1,'几':1,'多少':1,'为什么':1,'什么时候':1,'多少':1,'几时':1};
+var WW_ADV_RU={'как':1,'где':1,'когда':1,'почему':1,'зачем':1,'сколько':1,'уже':1,'ещё':1,'там':1,'здесь':1,
+  'сейчас':1,'потом':1,'сначала':1,'всегда':1,'никогда':1,'часто':1,'быстро':1,'тоже':1,'также':1,'опять':1,
+  'снова':1,'вместе':1,'почти':1,'сразу':1,'обычно':1,'сюда':1,'туда':1,'сюда':1,'почти':1};
+var WW_DEG_H={'很':1,'非常':1,'太':1,'特别':1,'最':1,'挺':1,'真':1,'十分':1,'格外':1,'尤其':1,'比较':1,'够':1,'不':1};
+function wwPos(w, ti){
+  if(WW_VERB_TOPICS[ti]) return 'v';
+  if(WW_CONJ_H[w.h]) return 'conj';
+  if(WW_INTERROG_H[w.h]) return 'adv';
+  if(WW_DEG_H[w.h]) return 'deg';
+  if(ti===45) return 'adv';
+  if(ti===43||ti===44) return 'adj';
+  var r=String(w.r||'');
+  if(/\(счёт\)/.test(r)) return 'cls';
+  var first=r.split(/[/(]/)[0].trim().toLowerCase();
+  if(/(ть|ться|чь)$/.test(first)) return 'v';
+  if(WW_ADV_RU[first]) return 'adv';
+  if(/(ый|ая|яя|ые|ий|ой)$/.test(first) && !WW_ADJ_EXC[first]) return 'adj';
+  return 'n';
+}
+function wwRoleOf(zh, idx, len){
+  if(WW_INTERROG_H[zh.substr(idx, len)]) return {k:'misc', t:'вопросительное'};
+  if(idx===0) return {k:'subj', t:'подлежащее'};
+  var prev = idx>0 ? zh.charAt(idx-1) : '';
+  if('是把在给用对从向到让'.indexOf(prev)>=0) return {k:'obj', t:'дополнение'};
+  if('很太真挺更最'.indexOf(prev)>=0) return {k:'pred', t:'сказуемое'};
+  if('的了吗吧呢'.indexOf(zh.charAt(idx+len))>=0) return {k:'pred', t:'сказуемое'};
+  if(prev==='地') return {k:'misc', t:'обстоятельство'};
+  return {k:'obj', t:'дополнение'};
+}
+function wwMk(zh0,zh1,zh2, pi0,pi1,pi2, ru0,ru1,ru2, k,t){
+  return {zh:[zh0,zh1,zh2], pin:[pi0,pi1,pi2], ru:[ru0,ru1,ru2], role:{k:k,t:t}};
+}
+function wwSents(w, ti){
+  var out=[], pos=wwPos(w,ti), X=w.h, P=String(w.p||''), R=wwShort(w.r);
+  if(w.e){   // реальное предложение из данных — роль определяется позицией слова
+    var lines=w.e.split('\n');
+    var zh=String(lines[0]||'').trim();
+    var pin=String(lines[1]||'').replace(/^-\s*/,'').replace(/\s*-\s*$/,'').trim();
+    var ru=String(lines[2]||'').trim();
+    var idx=zh.indexOf(X);
+    if(idx>=0 && ru) out.push({zh:zh, pin:pin, ru:ru, idx:idx, role:wwRoleOf(zh, idx, X.length)});
+  }
+  if(pos==='v'){
+    out.push(wwMk('我想',X,'。','wǒ xiǎng ',P,'','Я хочу ',R,'.','obj','дополнение'));
+    out.push(wwMk('他常常',X,'。','tā cháng cháng ',P,'','Он часто ',R,'.','verb','глагол'));
+  }else if(pos==='adj'){
+    out.push(wwMk('这个很',X,'。','zhè ge hěn ',P,'','Это очень ',R,'.','pred','сказуемое'));
+    out.push(wwMk('这个',X,'吗？','zhè ge ',P,' ma','Это ',R,'?','pred','сказуемое'));
+  }else if(pos==='adv'){
+    if(!WW_INTERROG_H[X]) out.push(wwMk('他',X,'就到了。','tā ',P,' jiù dào le','Он ',R,' приходит.','misc','обстоятельство'));
+    out.push(wwMk(X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
+  }else if(pos==='deg'){
+    out.push(wwMk('这个',X,'漂亮。','zhè ge ',P+' piàoliang','','Это ',R+' красиво.','','misc','обстоятельство'));
+    out.push(wwMk('你',X,'高吗？','nǐ ',P+' gāo ma','','Ты ',R+' высокий?','','pred','сказуемое'));
+  }else if(pos==='conj'){
+    out.push(wwMk(X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
+  }else if(pos==='cls'){
+    out.push(wwMk('我有三',X,'。','wǒ yǒu sān ',P,'','У меня есть три ',R,'.','obj','классификатор'));
+    out.push(wwMk(X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
+  }else{   // существительное
+    out.push(wwMk('这是',X,'。','zhè shì ',P,'','Это ',R,'.','obj','дополнение'));
+    out.push(wwMk(X,'在哪里？','',P,' zài nǎ lǐ','','Где ',R,'?','subj','подлежащее'));
+  }
+  return out.slice(0,3);
+}
+var WW_COLLOC={
+  n:{ base:[{h:'大的',p:'dà de',r:'большой'},{h:'小的',p:'xiǎo de',r:'маленький'},
+            {h:'新的',p:'xīn de',r:'новый'},{h:'好的',p:'hǎo de',r:'хороший'}],
+      topics:{
+        6:[{h:'好吃的',p:'hǎochī de',r:'вкусный'},{h:'辣的',p:'là de',r:'острый'},
+           {h:'甜的',p:'tián de',r:'сладкий'},{h:'新鲜的',p:'xīnxiān de',r:'свежий'}],
+        7:[{h:'新鲜的',p:'xīnxiān de',r:'свежий'},{h:'甜的',p:'tián de',r:'сладкий'},
+           {h:'大的',p:'dà de',r:'большой'},{h:'好吃的',p:'hǎochī de',r:'вкусный'}],
+        8:[{h:'可爱的',p:"kě'ài de",r:'милый'},{h:'凶的',p:'xiōng de',r:'злой'},
+           {h:'大的',p:'dà de',r:'большой'},{h:'小的',p:'xiǎo de',r:'маленький'}],
+        11:[{h:'暖和的',p:'nuǎnhuo de',r:'тёплый'},{h:'便宜的',p:'piányi de',r:'дешёвый'},
+            {h:'时尚的',p:'shíshàng de',r:'модный'},{h:'新的',p:'xīn de',r:'новый'}],
+        15:[{h:'快的',p:'kuài de',r:'быстрый'},{h:'方便的',p:'fāngbiàn de',r:'удобный'},
+            {h:'新的',p:'xīn de',r:'новый'},{h:'大的',p:'dà de',r:'большой'}],
+        3:[{h:'晴朗的',p:'qínglǎng de',r:'ясный'},{h:'潮湿的',p:'cháoshī de',r:'влажный'},
+           {h:'寒冷的',p:'hánlěng de',r:'холодный'},{h:'炎热的',p:'yánrè de',r:'жаркий'}],
+        5:[{h:'健康的',p:'jiànkāng de',r:'здоровый'},{h:'疼的',p:'téng de',r:'болезненный'},
+           {h:'高的',p:'gāo de',r:'высокий'},{h:'大的',p:'dà de',r:'большой'}],
+        4:[{h:'幸福的',p:'xìngfú de',r:'счастливый'},{h:'忙的',p:'máng de',r:'занятый'},
+           {h:'新的',p:'xīn de',r:'новый'},{h:'好的',p:'hǎo de',r:'хороший'}],
+        9:[{h:'干净的',p:'gānjìng de',r:'чистый'},{h:'大的',p:'dà de',r:'большой'},
+           {h:'新的',p:'xīn de',r:'новый'},{h:'好的',p:'hǎo de',r:'хороший'}],
+        10:[{h:'干净的',p:'gānjìng de',r:'чистый'},{h:'新的',p:'xīn de',r:'новый'},
+            {h:'大的',p:'dà de',r:'большой'},{h:'好的',p:'hǎo de',r:'хороший'}],
+        13:[{h:'新的',p:'xīn de',r:'новый'},{h:'好的',p:'hǎo de',r:'хороший'},
+            {h:'忙的',p:'máng de',r:'занятый'},{h:'大的',p:'dà de',r:'большой'}],
+        16:[{h:'热闹的',p:'rènao de',r:'оживлённый'},{h:'安静的',p:'ānjìng de',r:'тихий'},
+            {h:'大的',p:'dà de',r:'большой'},{h:'新的',p:'xīn de',r:'новый'}]
+      }},
+  v:{ base:[{h:'很',p:'hěn',r:'очень'},{h:'常常',p:'cháng cháng',r:'часто'},
+            {h:'一起',p:'yìqǐ',r:'вместе'},{h:'已经',p:'yǐjīng',r:'уже'},
+            {h:'每天',p:'měi tiān',r:'каждый день'}], topics:{} },
+  adj:{ base:[{h:'真的',p:'zhēn de',r:'действительно'},{h:'特别',p:'tèbié',r:'особенно'},
+              {h:'非常',p:'fēicháng',r:'очень'},{h:'太',p:'tài',r:'слишком'},
+              {h:'不',p:'bù',r:'не'}], topics:{} },
+  deg:{ base:[{h:'很',p:'hěn',r:'очень'},{h:'太',p:'tài',r:'слишком'},
+              {h:'非常',p:'fēicháng',r:'крайне'},{h:'有点',p:'yǒudiǎn',r:'слегка'},
+              {h:'最',p:'zuì',r:'самый'}], topics:{} },
+  adv:{ base:[{h:'已经',p:'yǐjīng',r:'уже'},{h:'常常',p:'cháng cháng',r:'часто'},
+              {h:'一起',p:'yìqǐ',r:'вместе'},{h:'每天',p:'měi tiān',r:'каждый день'},
+              {h:'马上',p:'mǎshàng',r:'сразу'}], topics:{} },
+  cls:{ base:[{h:'一个',p:'yí ge',r:'один'},{h:'这个',p:'zhège',r:'этот'},
+              {h:'三个',p:'sān ge',r:'три'},{h:'每个',p:'měi ge',r:'каждый'},
+              {h:'那个',p:'nàge',r:'тот'}], topics:{} },
+  conj:{ base:[{h:'因为',p:'yīnwèi',r:'потому что'},{h:'所以',p:'suǒyǐ',r:'поэтому'},
+               {h:'但是',p:'dànshì',r:'но'},{h:'如果',p:'rúguǒ',r:'если'},
+               {h:'虽然',p:'suīrán',r:'хотя'}], topics:{} }
+};
+var WW_QCOLLOC={
+  '什么':[{h:'什么事',p:'shénme shì',r:'что за дело'},{h:'什么时候',p:'shénme shíhou',r:'когда'},
+         {h:'为什么',p:'wèi shénme',r:'почему'},{h:'没什么',p:'méi shénme',r:'ничего'}],
+  '怎么':[{h:'怎么样',p:'zěnme yàng',r:'как насчёт'},{h:'怎么办',p:'zěnme bàn',r:'что делать'},
+         {h:'怎么了',p:'zěnme le',r:'что случилось'},{h:'为什么不',p:'wèi shénme bù',r:'почему не'}],
+  '谁':[{h:'是谁',p:'shì shéi',r:'кто это'},{h:'谁的',p:'shéi de',r:'чей'},
+       {h:'有谁',p:'yǒu shéi',r:'есть кто-нибудь'},{h:'谁会',p:'shéi huì',r:'кто сумеет'}],
+  '哪':[{h:'哪个',p:'nǎ ge',r:'какой'},{h:'哪里',p:'nǎ lǐ',r:'где'},
+       {h:'哪年',p:'nǎ nián',r:'какой год'},{h:'哪一天',p:'nǎ yì tiān',r:'какой день'}],
+  '哪里':[{h:'在哪里',p:'zài nǎ lǐ',r:'где находится'},{h:'去哪里',p:'qù nǎ lǐ',r:'куда идти'},
+         {h:'哪里有',p:'nǎ lǐ yǒu',r:'где есть'}],
+  '哪儿':[{h:'在哪儿',p:'zài nǎr',r:'где'},{h:'去哪儿',p:'qù nǎr',r:'куда'},
+         {h:'哪儿有',p:'nǎr yǒu',r:'где есть'}],
+  '几':[{h:'几个',p:'jǐ ge',r:'сколько штук'},{h:'几点',p:'jǐ diǎn',r:'который час'},
+       {h:'几号',p:'jǐ hào',r:'какое число'}],
+  '多少':[{h:'多少钱',p:'duōshao qián',r:'сколько стоит'},{h:'多少人',p:'duōshao rén',r:'сколько человек'},
+         {h:'有多少',p:'yǒu duōshao',r:'сколько есть'}],
+  '为什么':[{h:'为什么不',p:'wèi shénme bù',r:'почему не'},{h:'为什么呢',p:'wèi shénme ne',r:'а почему'},
+           {h:'这是为什么',p:'zhè shì wèi shénme',r:'вот почему'}],
+  '什么时候':[{h:'从什么时候',p:'cóng shénme shíhou',r:'с каких пор'},{h:'到什么时候',p:'dào shénme shíhou',r:'до каких пор'},
+             {h:'不管什么时候',p:'bùguǎn shénme shíhou',r:'когда угодно'}],
+  '几时':[{h:'几时出发',p:'jǐ shí chūfā',r:'когда выезжаем'},{h:'几时回来',p:'jǐ shí huílai',r:'когда вернётся'},
+         {h:'几时走',p:'jǐ shí zǒu',r:'когда уходим'}]
+};
+var WW_PRON_COLLOC={
+  '我':[{h:'我们',p:'wǒmen',r:'мы'},{h:'我的',p:'wǒ de',r:'мой'},
+       {h:'我也',p:'wǒ yě',r:'я тоже'},{h:'我家',p:'wǒ jiā',r:'моя семья'}],
+  '你':[{h:'你们',p:'nǐmen',r:'вы'},{h:'你的',p:'nǐ de',r:'твой'},
+       {h:'你好',p:'nǐ hǎo',r:'привет'},{h:'你也',p:'nǐ yě',r:'ты тоже'}],
+  '您':[{h:'您的',p:'nín de',r:'ваш'},{h:'您好',p:'nín hǎo',r:'здравствуйте'},
+       {h:'您请',p:'nín qǐng',r:'пожалуйста'}],
+  '他':[{h:'他们',p:'tāmen',r:'они'},{h:'他的',p:'tā de',r:'его'},
+       {h:'其他',p:'qítā',r:'другой'},{h:'他也',p:'tā yě',r:'он тоже'}],
+  '她':[{h:'她们',p:'tāmen',r:'они (ж)'},{h:'她的',p:'tā de',r:'её'},
+       {h:'她也',p:'tā yě',r:'она тоже'}],
+  '它':[{h:'它们',p:'tāmen',r:'они (о предметах)'},{h:'它的',p:'tā de',r:'его'},
+       {h:'它也',p:'tā yě',r:'оно тоже'}],
+  '我们':[{h:'我们的',p:'wǒmen de',r:'наш'},{h:'我们都',p:'wǒmen dōu',r:'мы все'},
+         {h:'我们自己',p:'wǒmen zìjǐ',r:'мы сами'}],
+  '你们':[{h:'你们的',p:'nǐmen de',r:'ваш'},{h:'你们自己',p:'nǐmen zìjǐ',r:'вы сами'},
+         {h:'你们也',p:'nǐmen yě',r:'вы тоже'}],
+  '他们':[{h:'他们的',p:'tāmen de',r:'их'},{h:'他们自己',p:'tāmen zìjǐ',r:'они сами'},
+         {h:'他们都',p:'tāmen dōu',r:'они все'}],
+  '这':[{h:'这个',p:'zhège',r:'этот'},{h:'这里',p:'zhè lǐ',r:'здесь'},
+       {h:'这样',p:'zhè yàng',r:'так'},{h:'这时',p:'zhè shí',r:'в это время'}],
+  '那':[{h:'那个',p:'nàge',r:'тот'},{h:'那里',p:'nà lǐ',r:'там'},
+       {h:'那时',p:'nà shí',r:'тогда'}],
+  '这个':[{h:'这个人',p:'zhège rén',r:'этот человек'},{h:'这个月',p:'zhège yuè',r:'этот месяц'},
+         {h:'这个时候',p:'zhège shíhou',r:'в это время'}],
+  '那个':[{h:'那个人',p:'nàge rén',r:'тот человек'},{h:'那个时候',p:'nàge shíhou',r:'в то время'},
+         {h:'那个地方',p:'nàge dìfang',r:'то место'}],
+  '这里':[{h:'在这里',p:'zài zhè lǐ',r:'здесь'},{h:'从这里',p:'cóng zhè lǐ',r:'отсюда'},
+         {h:'到这里',p:'dào zhè lǐ',r:'до сюда'}],
+  '那里':[{h:'在那里',p:'zài nà lǐ',r:'там'},{h:'从那里',p:'cóng nà lǐ',r:'оттуда'},
+         {h:'到那里',p:'dào nà lǐ',r:'до туда'}]
+};
+function wwCollocs(w, ti){
+  var ov = window.INWORDS_WW && window.INWORDS_WW[w.n];
+  if(ov && ov.adj && ov.adj.length) return ov.adj.slice(0,5);
+  if(WW_QCOLLOC[w.h]) return WW_QCOLLOC[w.h].slice(0,5);
+  if(WW_PRON_COLLOC[w.h]) return WW_PRON_COLLOC[w.h].slice(0,5);
+  var pool=WW_COLLOC[wwPos(w, ti)];
+  if(!pool) return [];
+  var out=[], seen={}, list=(pool.topics[ti]||[]).concat(pool.base), i;
+  for(i=0;i<list.length && out.length<5;i++){
+    if(seen[list[i].h]) continue;
+    seen[list[i].h]=1; out.push(list[i]);
+  }
+  return out;
+}
+function wwSentHTML(s, w){
+  var zh, pin, ru;
+  if(s.idx!==undefined){
+    zh = esc(s.zh.slice(0,s.idx))+'<b class="ww-hl">'+esc(w.h)+'</b>'+esc(s.zh.slice(s.idx+w.h.length));
+    var pi = s.pin ? s.pin.indexOf(w.p) : -1;
+    pin = pi>=0 ? esc(s.pin.slice(0,pi))+'<b class="ww-hl">'+esc(w.p)+'</b>'+esc(s.pin.slice(pi+w.p.length)) : esc(s.pin);
+    var rs=wwShort(w.r), ri = rs ? s.ru.indexOf(rs) : -1;
+    ru = ri>=0 ? esc(s.ru.slice(0,ri))+'<b class="ww-hl">'+esc(rs)+'</b>'+esc(s.ru.slice(ri+rs.length)) : esc(s.ru);
+  }else{
+    zh = esc(s.zh[0])+'<b class="ww-hl">'+esc(s.zh[1])+'</b>'+esc(s.zh[2]);
+    pin = esc(s.pin[0])+'<b class="ww-hl">'+esc(s.pin[1])+'</b>'+esc(s.pin[2]);
+    ru = esc(s.ru[0])+'<b class="ww-hl">'+esc(s.ru[1])+'</b>'+esc(s.ru[2]);
+  }
+  return '<div class="ww-sent">'+
+    '<span class="ww-role '+s.role.k+'">'+esc(s.role.t)+'</span>'+
+    '<div class="ww-zh">'+zh+'</div>'+
+    (pin?'<div class="ww-pin">'+pin+'</div>':'')+
+    (ru?'<div class="ww-ru">'+ru+'</div>':'')+
+    '</div>';
+}
+function renderWordWork(){
+  var item=sess.queue[0], w=item.w;
+  var p=targetParts(w,'cn');
+  var sents=wwSents(w, item.ti);
+  var cols=wwCollocs(w, item.ti);
+  var chars=hanziChars(w.h);
+  if(!chars.length) chars=[String(w.h||'字').charAt(0)];
+  var h='<div class="badge"><img src="'+LANGS[curLang].flag+'"><b>'+pad4(w.n)+'</b></div>'+
+    '<div class="chip">'+esc(topicName(item.ti))+'</div>'+
+    '<div class="ww">'+
+      '<div class="qcard anim" style="margin-top:4px">'+
+        '<div class="q cn">'+esc(p.main)+'</div>'+
+        (p.rd?'<div class="read">'+esc(p.rd)+'</div>':'')+
+        '<div class="ru" style="font-size:26px">'+esc(w.r)+'</div>'+
+        '<button class="speak" data-speak="'+esc(p.main)+'" data-lang="cn" title="произнести">🔊</button>'+
+      '</div>'+
+      '<div class="ww-ttl">СЛОВО В ПРЕДЛОЖЕНИЯХ — РАЗНЫЕ РОЛИ</div>'+
+      '<div class="ww-sents">'+sents.map(function(s){ return wwSentHTML(s, w); }).join('')+'</div>'+
+      '<div class="ww-ttl">ЧАСТЫЕ СОЧЕТАНИЯ</div>'+
+      (cols.length
+        ? '<div class="ww-adj">'+cols.map(function(a){
+            return '<div class="ww-arow"><span class="ww-ah">'+esc(a.h)+'</span>'+
+              '<span class="ww-acol"><i>'+esc(a.p)+'</i><b>'+esc(a.r)+'</b></span></div>';
+          }).join('')+'</div>'
+        : '<div class="ww-note">для этого слова сочетания пока не подобраны (их можно добавить вручную в wordwork.js)</div>')+
+      '<div class="ww-ttl">НАПИШИТЕ ИЕРОГЛИФ</div>'+
+      '<div class="wrow">'+
+        '<div class="wbox"><canvas id="wbase"></canvas><canvas id="wink"></canvas></div>'+
+        '<div class="wgrid" id="wgrid"></div>'+
+      '</div>'+
+      '<div class="winfo" id="winfo"></div>'+
+      '<div class="wbts">'+
+        '<button class="btn-mini" id="wclear">🧹 Очистить</button>'+
+        '<button class="btn-mini hidden" id="whint">💡 Подсказка</button>'+
+        '<button class="btn-mini hidden" id="wok">✓ Готово</button>'+
+      '</div>'+
+      '<div class="fb" id="fb"></div>'+
+      '<div class="btns">'+
+        '<button class="btn know" data-act="know">Знаю ✓</button>'+
+        '<button class="btn again" data-act="again">Ещё раз ↻</button>'+
+      '</div>'+
+    '</div>';
+  document.getElementById('stage').innerHTML=h;
+  updateBar();
+  writer=createWriter({
+    base:document.getElementById('wbase'), ink:document.getElementById('wink'),
+    grid:document.getElementById('wgrid'), chars:chars, size:240, sref:sess,
+    onProgress:wInfo,
+    onMsg:function(t, ok){ var f=document.getElementById('fb'); if(f){ f.textContent=t; f.className='fb '+(ok?'ok':'bad'); } },
+    onDone:function(){
+      var f=document.getElementById('fb');
+      if(f){ f.textContent='✓ Иероглиф написан!'; f.className='fb ok'; }
+    }
+  });
+  wBind();
+}
+
+/* ---------- stage clicks ---------- */
+document.getElementById('stage').addEventListener('click', function(e){
+  var sp=e.target.closest('[data-speak]');
+  if(sp){ speak(sp.getAttribute('data-speak'), sp.getAttribute('data-lang')||curLang); return; }
+  if(e.target && e.target.id==='showBtn'){ flip(); return; }
+  var cardEl=document.getElementById('card');
+  if(cardEl && cardEl.contains(e.target)){ flip(); return; }
+  var ob=e.target.closest('[data-opt]');
+  if(ob){ pickOption(+ob.getAttribute('data-opt')); return; }
+  var li=e.target.closest('[data-li]');
+  if(li){ matchSelectLeft(+li.getAttribute('data-li')); return; }
+  var ri=e.target.closest('[data-ri]');
+  if(ri){ matchSelectRight(+ri.getAttribute('data-ri')); return; }
+  var cp=e.target.closest('[data-cp]');
+  if(cp){ clsToggle(+cp.getAttribute('data-cp')); return; }
+  if(e.target.closest('[data-submit]')){ clsSubmit(); return; }
+  if(e.target.closest('[data-next]')){ clsNext(); return; }
+  var b=e.target.closest('[data-act]'); if(!b) return;
+  var act=b.getAttribute('data-act');
+  if(act==='know'||act==='again'){ answerCards(act); }
+  else if(act==='menu'){ renderTopics(); show('scr-topics'); }
+  else if(act==='restart'){ startSession(sess.ex, sess.topicIdx); }
+  else if(act==='fresh'){
+    var pool=scopeWords(sess.topicIdx), q=[];
+    for(var i=0;i<pool.length;i++){ if(!rec(curLang,pool[i].w.n)) q.push({w:pool[i].w, ti:pool[i].ti, again:0, rw:0}); }
+    sess={ex:sess.ex, queue:shuffle(q), total:q.length, topicIdx:sess.topicIdx, know:0, wrong:0, opts:null};
+    if(sess.total===0) renderEmpty(); else renderCurrent();
+  }
+});
+document.getElementById('quitBtn').addEventListener('click', function(){ renderTopics(); show('scr-topics'); });
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', function(e){
+  if(curScreen!=='scr-cards' || !sess) return;
+  if(sess.ex==='cards'){
+    var cardEl=document.getElementById('card');
+    if(e.code==='Space' && cardEl && cardEl.getAttribute('data-state')==='front'){ e.preventDefault(); flip(); }
+    if(e.key==='1') answerCards('know');
+    if(e.key==='2') answerCards('again');
+  }else if(isMatchEx(sess.ex) || sess.ex==='classifier'){
+    // мышью/тач
+  }else{
+    var n=+e.key;
+    if(n>=1 && n<=8) pickOption(n-1);
+  }
+});
+
+renderMenu(); renderSettings();
+})();
+</script>
+</body>
+</html>
