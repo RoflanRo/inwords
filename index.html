@@ -619,23 +619,40 @@ function findVoice(lang){
 var speakGen=0, speakTimer=null;
 function speak(text, lang){
   if(!window.speechSynthesis || !text) return;
-  try{
-    window.speechSynthesis.cancel();          // гасим предыдущую реплику
-    var gen=++speakGen;                       // счётчик: выигрывает последний вызов
-    if(speakTimer){ clearTimeout(speakTimer); speakTimer=null; }
-    // Chrome/Edge обрывает реплику, если speak() идёт сразу за cancel() —
-    // даём небольшую паузу, а устаревшие отложенные вызовы не играют
-    speakTimer=setTimeout(function(){
-      speakTimer=null;
-      if(gen!==speakGen) return;
-      var u=new SpeechSynthesisUtterance(String(text));
-      u.lang = (LANGS[lang] && LANGS[lang].tts) || 'ru-RU';
-      u.rate = 0.9;
-      var v=findVoice(lang);
-      if(v) u.voice=v;
-      window.speechSynthesis.speak(u);
-    }, 80);
-  }catch(e){}
+  var ss=window.speechSynthesis;
+  try{ ss.cancel(); }catch(e){}            // гасим предыдущую реплику
+  var gen=++speakGen;                      // счётчик: выигрывает последний вызов
+  if(speakTimer){ clearTimeout(speakTimer); speakTimer=null; }
+  function mk(retry){
+    var u=new SpeechSynthesisUtterance(String(text));
+    u.lang = (LANGS[lang] && LANGS[lang].tts) || 'ru-RU';
+    u.rate = 0.9;
+    var v=findVoice(lang);
+    if(v && retry===0) u.voice=v;   // при повторе даём системе сама выбрать голос
+    return u;
+  }
+  function go(retry){
+    if(gen!==speakGen) return;             // вызов устарел
+    if(!voices.length && retry<5){         // голоса ещё не загружены — ждём их
+      speakTimer=setTimeout(function(){ if(gen===speakGen) go(retry+1); }, 300);
+      return;
+    }
+    var u=mk(retry), started=false;
+    u.onstart=function(){ started=true; try{ ss.resume(); }catch(e){} };
+    u.onerror=function(){
+      if(gen===speakGen && retry<2) setTimeout(function(){ if(gen===speakGen) go(retry+1); }, 200);
+    };
+    try{ ss.resume(); ss.speak(u); }catch(e){ return; }
+    // Chrome/Edge молча «проглатывают» реплику после cancel() —
+    // если через 700мс она не стартовала и ничего не играет, повторяем
+    setTimeout(function(){
+      if(!started && !ss.speaking && retry<2 && gen===speakGen){
+        setTimeout(function(){ if(gen===speakGen) go(retry+1); }, 200);
+      }
+    }, 700);
+  }
+  // пауза после cancel(): speak() сразу за cancel() — известный race, обрыв на полслова
+  speakTimer=setTimeout(function(){ speakTimer=null; go(0); }, 150);
 }
 var TTS_TEST={cn:'苹果', ja:'りんご', ko:'사과'};   // «яблоко»
 
@@ -1653,7 +1670,7 @@ var WW_NOTHIS_T={1:1,2:1,17:1};
 var WW_FEEL_T={18:1,21:1,44:1};
 function wwSents(w, ti){
   var out=[], pos=wwPos(w,ti), X=w.h, P=String(w.p||''), R=wwShort(w.r);
-  if(w.e){   // реальное предложение из данных — роль определяется позицией слова
+  if(w.e){   // живой пример из данных — всегда первым, он самый корректный
     var lines=w.e.split('\n');
     var zh=String(lines[0]||'').trim();
     var pin=String(lines[1]||'').replace(/^-\s*/,'').replace(/\s*-\s*$/,'').trim();
@@ -1661,48 +1678,63 @@ function wwSents(w, ti){
     var idx=zh.indexOf(X);
     if(idx>=0 && ru) out.push({zh:zh, pin:pin, ru:ru, idx:idx, role:wwRoleOf(zh, idx, X.length)});
   }
+  /* X — всегда в середине (позиция 1), чтобы подсвечивалось слово */
+  function nS(z0,z2,p0,p2,r0,r2,k,t){ return wwMk(z0,X,z2, p0,P,p2, r0,R,r2, k,t); }
+  var T_THIS=function(){ return nS('这是','。','zhè shì ','','Это ','.','obj','дополнение'); };
+  var T_LIKE=function(){ return nS('我喜欢','。','wǒ xǐhuān ','','Я люблю ','.','obj','дополнение'); };
+  var T_FEEL=function(){ return nS('我觉得','。','wǒ juéde ','','Я чувствую ','.','pred','сказуемое'); };
+  var T_HAVE=function(){ return nS('我有','。','wǒ yǒu ','','У меня есть ','.','obj','дополнение'); };
+  var T_HERE=function(){ return nS('这里有','。','zhè lǐ yǒu ','','Здесь есть ','.','obj','дополнение'); };
+  var T_NOT =function(){ return nS('这不是','吗？','zhè bù shì ',' ma','Разве это не ','?','pred','сказуемое'); };
+  var T_WHERE=function(){ return nS('','在哪里？','',' zài nǎ lǐ','Где ','?','subj','подлежащее'); };
+  var T_GIVE=function(){ return nS('请给我','。','qǐng gěi wǒ ','','Дайте мне ','.','obj','дополнение'); };
+  var T_MEANS=function(){ return nS('','是什么意思？','',' shì shén me yìsi','Что значит «','»?','misc','служебное'); };
+  var T_NE   =function(){ return nS('','呢？','',' ne','А ','?','misc','вопросительное'); };
+  var pool=[];
   if(pos==='v'){
-    out.push(wwMk('我想',X,'。','wǒ xiǎng ',P,'','Я хочу ',R,'.','obj','дополнение'));
-    out.push(wwMk('他常常',X,'。','tā cháng cháng ',P,'','Он часто ',R,'.','verb','глагол'));
+    pool=[
+      function(){ return nS('我想','。','wǒ xiǎng ','','Я хочу ','.','obj','дополнение'); },
+      function(){ return nS('我得','。','wǒ děi ','','Мне нужно ','.','pred','сказуемое'); },
+      function(){ return nS('可以','吗？','kě yǐ ',' ma','Можно ','?','pred','сказуемое'); }
+    ];
   }else if(pos==='adj'){
-    out.push(wwMk('这个很',X,'。','zhè ge hěn ',P,'','Это очень ',R,'.','pred','сказуемое'));
-    out.push(wwMk('这个',X,'吗？','zhè ge ',P,' ma','Это ',R,'?','pred','сказуемое'));
+    pool=[
+      function(){ return nS('这个很','。','zhè ge hěn ','','Это очень ','.','pred','сказуемое'); },
+      function(){ return nS('这个','吗？','zhè ge ',' ma','Это ','?','pred','сказуемое'); },
+      function(){ return nS('很','','hěn ','','очень ','','pred','сказуемое'); },
+      function(){ return nS('有点','。','yǒudiǎn ','','Слегка ','.','pred','сказуемое'); }
+    ];
   }else if(pos==='adv'){
-    if(!WW_INTERROG_H[X]) out.push(wwMk('他',X,'就到了。','tā ',P,' jiù dào le','Он ',R,' приходит.','misc','обстоятельство'));
-    out.push(wwMk('',X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
+    if(!WW_INTERROG_H[X])
+      pool.push(function(){ return nS('他','就到了。','tā ',' jiù dào le','Он ',' приходит.','misc','обстоятельство'); });
+    pool.push(T_MEANS, T_NE);
   }else if(pos==='deg'){
-    out.push(wwMk('这个',X,'漂亮。','zhè ge ',P+' piàoliang','','Это ',R+' красиво.','','misc','обстоятельство'));
-    out.push(wwMk('你',X,'高吗？','nǐ ',P+' gāo ma','','Ты ',R+' высокий?','','pred','сказуемое'));
+    pool=[
+      function(){ return wwMk('这个',X,'漂亮。','zhè ge ',P+' piàoliang','','Это ',R+' красиво.','','misc','обстоятельство'); },
+      function(){ return wwMk('你',X,'高吗？','nǐ ',P+' gāo ma','','Ты ',R+' высокий?','','pred','сказуемое'); }
+    ];
   }else if(pos==='conj'){
-    out.push(wwMk('',X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
+    pool=[T_MEANS, T_NE];
   }else if(pos==='cls'){
-    out.push(wwMk('我有三',X,'。','wǒ yǒu sān ',P,'','У меня есть три ',R,'.','obj','классификатор'));
-    out.push(wwMk('',X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
-  }else{   // существительное — шаблоны выбираются по теме слова и варьируются по номеру,
-           // первым идёт реальный пример из данных (самый корректный)
-    function nS(z0,z2,p0,p2,r0,r2,k,t){ return wwMk(z0,X,z2, p0,P,p2, r0,R,r2, k,t); }
-    var T_THIS =function(){ return nS('这是','。','zhè shì ','','Это ','.','obj','дополнение'); };
-    var T_LIKE =function(){ return nS('我喜欢','。','wǒ xǐhuān ','','Я люблю ','.','obj','дополнение'); };
-    var T_FEEL =function(){ return nS('我觉得','。','wǒ juéde ','','Я чувствую ','.','pred','сказуемое'); };
-    var T_HAVE =function(){ return nS('我有','。','wǒ yǒu ','','У меня есть ','.','obj','дополнение'); };
-    var T_WHERE=function(){ return nS('','在哪里？','',' zài nǎ lǐ','Где ','?','subj','подлежащее'); };
-    var T_GIVE =function(){ return nS('请给我','。','qǐng gěi wǒ ','','Дайте мне ','.','obj','дополнение'); };
-    var T_MEANS=function(){ return nS('','是什么意思？','',' shì shén me yìsi','Что значит «','»?','misc','служебное'); };
-    var T_NE   =function(){ return nS('','呢？','',' ne','А ','?','misc','вопросительное'); };
-    var pool;
+    pool=[
+      function(){ return nS('我有三','。','wǒ yǒu sān ','','У меня есть три ','.','obj','классификатор'); },
+      T_MEANS, T_NE
+    ];
+  }else{   // существительное — пул зависит от темы, порядок — по номеру слова,
+           // так что у разных слов разные предложения
     if(WW_PRON_H[X])       pool=[T_THIS, T_NE, T_WHERE];
-    else if(ti===1)        pool=[T_HAVE, T_GIVE, T_MEANS, T_NE];              // числа
-    else if(WW_FEEL_T[ti]) pool=[T_FEEL, T_MEANS, T_NE];                      // чувства/симптомы
-    else if(WW_HARD_T[ti]) pool=WW_NOTHIS_T[ti] ? [T_MEANS, T_NE]            // время/направления
-                                                : [T_MEANS, T_NE, T_THIS];
+    else if(ti===1)        pool=[T_HAVE, T_GIVE, T_MEANS, T_NE, T_NOT];       // числа
+    else if(WW_FEEL_T[ti]) pool=[T_FEEL, T_MEANS, T_NE, T_NOT, T_HAVE];       // чувства/симптомы
+    else if(WW_HARD_T[ti]) pool=WW_NOTHIS_T[ti] ? [T_MEANS, T_NE, T_NOT]      // время/направления
+                                                : [T_MEANS, T_NE, T_NOT, T_THIS];
     else{
-      pool=[T_THIS, T_LIKE, T_HAVE];
+      pool=[T_THIS, T_LIKE, T_HAVE, T_HERE, T_NOT];
       if(WW_LOC_T[ti]) pool.push(T_WHERE);   // «Где X?» — только для конкретных тем
       if(WW_OBJ_T[ti]) pool.push(T_GIVE);
     }
-    var off=(((w.n||0)%pool.length)+pool.length)%pool.length, k;
-    for(k=0;k<pool.length && out.length<3;k++) out.push(pool[(off+k)%pool.length]());
   }
+  var off=(((w.n||0)%pool.length)+pool.length)%pool.length, k;
+  for(k=0;k<pool.length && out.length<3;k++) out.push(pool[(off+k)%pool.length]());
   return out.slice(0,3);
 }
 var WW_COLLOC={
