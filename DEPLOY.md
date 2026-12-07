@@ -26,15 +26,15 @@ scp inwords-backend-v1.tar inwords@104.156.149.194:artifacts/
 # на сервере:
 podman load -i ~/artifacts/inwords-backend-v1.tar
 ```
-Новый тег на каждый релиз (сейчас `v1`).
+Новый тег на каждый релиз (сейчас `v2`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
 
 ## Переключение юнита (ОБЯЗАТЕЛЬНО!)
 `/home/inwords/.config/containers/systemd/inwords-backend.container`:
-- **прежнее значение `Image=`**: `localhost/inwords-demo:v1` (для отката)
-- **текущее `Image=`**: `localhost/inwords-backend:v1`
+- **текущее `Image=`**: `localhost/inwords-backend:v2` (релиз 07.12.2026)
+- **прежнее значение `Image=`**: `localhost/inwords-backend:v1` (для отката; ещё есть `localhost/inwords-demo:v1`)
 - `PublishPort=127.0.0.1:18828:8080` — сохранить
 ```bash
-sed -i 's|Image=localhost/inwords-demo:v1|Image=localhost/inwords-backend:v1|' \
+sed -i 's|Image=localhost/inwords-backend:v1|Image=localhost/inwords-backend:v2|' \
   ~/.config/containers/systemd/inwords-backend.container
 systemctl --user daemon-reload
 systemctl --user restart inwords-backend.service
@@ -52,7 +52,8 @@ curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|logo\.png'
 `<title>InWords` и `logo.png`, иначе это не наш образ.
 
 ## Откат
-Вернуть `Image=localhost/inwords-demo:v1`, затем `daemon-reload` + `restart`.
+Вернуть предыдущий тег (`localhost/inwords-backend:v1`, ещё раньше `localhost/inwords-demo:v1`),
+затем `daemon-reload` + `restart`.
 При ошибке: `journalctl --user -u inwords-backend.service -n 50 --no-pager`.
 
 ## Стек приложения
@@ -60,6 +61,8 @@ curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|logo\.png'
 - Nginx проксирует домен на `127.0.0.1:18828` с сохранением пути
 - Прогресс в браузере: localStorage `inwords-v1`
 
-## Статус на 2026-12-06
-Деплой выполнен: `localhost/inwords-backend:v1` (ID 77a6283d22cf) работает,
-https://inwords.pawgram.art/ отдаёт InWords (title + logo.png ✓).
+## Статус
+- 06.12.2026: первый деплой `inwords-backend:v1`.
+- 07.12.2026: релиз `inwords-backend:v2` — фиксы озвучки, повтора темы и
+  подбора примеров/сочетаний; https://inwords.pawgram.art/ отдаёт index.html 103260 байт
+  (признак нового кода — `fullQueue` и кнопка «Пройти тему заново» в разметке).
