@@ -26,12 +26,12 @@ scp inwords-backend-v1.tar inwords@104.156.149.194:artifacts/
 # на сервере:
 podman load -i ~/artifacts/inwords-backend-v1.tar
 ```
-Новый тег на каждый релиз (сейчас `v2`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
+Новый тег на каждый релиз (сейчас `v3`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
 
 ## Переключение юнита (ОБЯЗАТЕЛЬНО!)
 `/home/inwords/.config/containers/systemd/inwords-backend.container`:
-- **текущее `Image=`**: `localhost/inwords-backend:v2` (релиз 07.12.2026)
-- **прежнее значение `Image=`**: `localhost/inwords-backend:v1` (для отката; ещё есть `localhost/inwords-demo:v1`)
+- **текущее `Image=`**: `localhost/inwords-backend:v3` (релиз 07.12.2026)
+- **прежнее значение `Image=`**: `localhost/inwords-backend:v2` (для отката; ещё есть `v1` и `localhost/inwords-demo:v1`)
 - `PublishPort=127.0.0.1:18828:8080` — сохранить
 ```bash
 sed -i 's|Image=localhost/inwords-backend:v1|Image=localhost/inwords-backend:v2|' \
@@ -52,7 +52,7 @@ curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|logo\.png'
 `<title>InWords` и `logo.png`, иначе это не наш образ.
 
 ## Откат
-Вернуть предыдущий тег (`localhost/inwords-backend:v1`, ещё раньше `localhost/inwords-demo:v1`),
+Вернуть предыдущий тег (`localhost/inwords-backend:v2`, ещё раньше `v1` и `localhost/inwords-demo:v1`),
 затем `daemon-reload` + `restart`.
 При ошибке: `journalctl --user -u inwords-backend.service -n 50 --no-pager`.
 
@@ -66,3 +66,7 @@ curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|logo\.png'
 - 07.12.2026: релиз `inwords-backend:v2` — фиксы озвучки, повтора темы и
   подбора примеров/сочетаний; https://inwords.pawgram.art/ отдаёт index.html 103260 байт
   (признак нового кода — `fullQueue` и кнопка «Пройти тему заново» в разметке).
+- 07.12.2026: релиз `inwords-backend:v3` — TTS с ретраем без явного голоса
+  (первое нажатие молчало, второе обрывалось), расширенные пулы предложений
+  в «Работе со словом» (живой пример из данных первым, дальше — разные шаблоны
+  по номеру слова), размер index.html 104684 байт.
