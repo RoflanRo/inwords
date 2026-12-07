@@ -616,16 +616,25 @@ function findVoice(lang){
   }
   return exact||pref||named||null;
 }
+var speakGen=0, speakTimer=null;
 function speak(text, lang){
   if(!window.speechSynthesis || !text) return;
   try{
-    window.speechSynthesis.cancel();
-    var u=new SpeechSynthesisUtterance(String(text));
-    u.lang = (LANGS[lang] && LANGS[lang].tts) || 'ru-RU';
-    u.rate = 0.9;
-    var v=findVoice(lang);
-    if(v) u.voice=v;
-    window.speechSynthesis.speak(u);
+    window.speechSynthesis.cancel();          // гасим предыдущую реплику
+    var gen=++speakGen;                       // счётчик: выигрывает последний вызов
+    if(speakTimer){ clearTimeout(speakTimer); speakTimer=null; }
+    // Chrome/Edge обрывает реплику, если speak() идёт сразу за cancel() —
+    // даём небольшую паузу, а устаревшие отложенные вызовы не играют
+    speakTimer=setTimeout(function(){
+      speakTimer=null;
+      if(gen!==speakGen) return;
+      var u=new SpeechSynthesisUtterance(String(text));
+      u.lang = (LANGS[lang] && LANGS[lang].tts) || 'ru-RU';
+      u.rate = 0.9;
+      var v=findVoice(lang);
+      if(v) u.voice=v;
+      window.speechSynthesis.speak(u);
+    }, 80);
   }catch(e){}
 }
 var TTS_TEST={cn:'苹果', ja:'りんご', ko:'사과'};   // «яблоко»
@@ -822,6 +831,11 @@ function buildQueue(topicIdx){
   }
   return due.concat(shuffle(fresh));
 }
+function fullQueue(topicIdx){          // весь раздел без учёта расписания — для повторов
+  var pool=scopeWords(topicIdx), q=[], i;
+  for(i=0;i<pool.length;i++) q.push({w:pool[i].w, ti:pool[i].ti, again:0, rw:0});
+  return shuffle(q);
+}
 function startSession(ex, topicIdx){
   if(ex==='sentence' && curLang!=='cn') ex='cards';
   if(ex==='wordwork' && curLang!=='cn') ex='cards';
@@ -853,14 +867,18 @@ function advance(){ if(sess.queue.length===0) renderEnd(); else renderCurrent();
 
 function renderEmpty(){
   var msg, extra='';
+  var qex=(sess.ex==='cards'||sess.ex==='quiz'||sess.ex==='sentence'||sess.ex==='dictation'||
+           sess.ex==='write'||sess.ex==='wordwork');
   if(store.review==='mistakes'){
     msg='🎉 Слов с ошибками нет!<br>Переключите режим повторения в настройках или позанимайтесь в обычном режиме.';
   }else{
     msg='🎉 На сегодня всё!<br>Нет слов к повторению и новых в этом разделе.';
-    if((sess.ex==='cards'||sess.ex==='quiz'||sess.ex==='sentence'||sess.ex==='dictation'||
-        sess.ex==='write'||sess.ex==='wordwork') &&
+  }
+  if(qex){
+    extra+='<button class="btn know" data-act="repeat">Пройти тему заново</button>';
+    if(store.review!=='mistakes' &&
        scopeWords(sess.topicIdx).some(function(x){return !rec(curLang,x.w.n);}))
-      extra='<button class="btn know" data-act="fresh">Учить новые</button>';
+      extra+='<button class="btn" data-act="fresh">Учить новые</button>';
   }
   var html='<div class="endcard"><h3>Готово</h3><p>'+msg+'</p>'+
     '<div class="row2"><button class="btn" data-act="menu">К темам</button>'+extra+'</div></div>';
@@ -1576,8 +1594,16 @@ function writeDone(item){
 function wwShort(r){ return String(r||'').split(/[/(]/)[0].replace(/\s+/g,' ').trim(); }
 var WW_VERB_TOPICS={19:1,41:1,42:1};
 var WW_CONJ_H={'因为':1,'所以':1,'但是':1,'可是':1,'虽然':1,'如果':1,'只要':1,'而且':1,'或者':1,'不但':1,'因此':1,'于是':1,'不过':1};
-var WW_ADJ_EXC={'герой':1,'слой':1,'гений':1};
+var WW_ADJ_EXC={'герой':1,'слой':1,'гений':1,
+  /* существительные, чей перевод заканчивается на «прилагательные» окончания */
+  'выходные':1,'родные':1,'гостиная':1,'ванная':1,'наличные':1,'оплата картой':1,
+  'чаевые':1,'данные':1,'больничный':1,'подчинённый':1,'мышь компьютерная':1,
+  'вселенная':1,'учёный':1,'большие данные':1,'главный герой':1,'сценарий':1,
+  'полицейский':1};
 var WW_INTERROG_H={'怎么':1,'什么':1,'谁':1,'哪':1,'哪里':1,'哪儿':1,'几':1,'多少':1,'为什么':1,'什么时候':1,'多少':1,'几时':1};
+/* Существительные в темах 43/44 (там почти всё — прилагательные) */
+var WW_NOUN_EXC={'настроение':1,'эмоции':1,'головная боль':1,'неприятность':1,
+  'неожиданность':1,'тревога':1,'беспокойство':1,'чувство':1,'недоумение':1,'антипатия':1};
 var WW_ADV_RU={'как':1,'где':1,'когда':1,'почему':1,'зачем':1,'сколько':1,'уже':1,'ещё':1,'там':1,'здесь':1,
   'сейчас':1,'потом':1,'сначала':1,'всегда':1,'никогда':1,'часто':1,'быстро':1,'тоже':1,'также':1,'опять':1,
   'снова':1,'вместе':1,'почти':1,'сразу':1,'обычно':1,'сюда':1,'туда':1,'сюда':1,'почти':1};
@@ -1588,13 +1614,15 @@ function wwPos(w, ti){
   if(WW_INTERROG_H[w.h]) return 'adv';
   if(WW_DEG_H[w.h]) return 'deg';
   if(ti===45) return 'adv';
-  if(ti===43||ti===44) return 'adj';
   var r=String(w.r||'');
   if(/\(счёт\)/.test(r)) return 'cls';
   var first=r.split(/[/(]/)[0].trim().toLowerCase();
-  if(/(ть|ться|чь)$/.test(first)) return 'v';
+  var firstw=first.split(/\s+/)[0];                 // первое слово перевода
+  if(/(ть|ться|чь)$/.test(firstw)) return 'v';      // глагол: сожалеть, получить выходной…
   if(WW_ADV_RU[first]) return 'adv';
+  if(WW_NOUN_EXC[first]) return 'n';
   if(/(ый|ая|яя|ые|ий|ой)$/.test(first) && !WW_ADJ_EXC[first]) return 'adj';
+  if(ti===43||ti===44) return 'adj';                // темы-прилагательные — после проверок
   return 'n';
 }
 function wwRoleOf(zh, idx, len){
@@ -1610,6 +1638,19 @@ function wwRoleOf(zh, idx, len){
 function wwMk(zh0,zh1,zh2, pi0,pi1,pi2, ru0,ru1,ru2, k,t){
   return {zh:[zh0,zh1,zh2], pin:[pi0,pi1,pi2], ru:[ru0,ru1,ru2], role:{k:k,t:t}};
 }
+var WW_PRON_H={我:1,你:1,您:1,他:1,她:1,它:1,我们:1,你们:1,他们:1,她们:1,它们:1};
+/* Темы, где вопрос «Где X?» имеет смысл (конкретные вещи, места, люди) */
+var WW_LOC_T={0:1,4:1,5:1,6:1,7:1,8:1,9:1,10:1,11:1,13:1,14:1,15:1,16:1,
+              20:1,22:1,25:1,26:1,27:1,31:1,33:1,34:1,47:1};
+/* Темы, где «Дайте мне X» уместно (предметы, которые можно передать) */
+var WW_OBJ_T={1:1,6:1,7:1,9:1,10:1,11:1,13:1,15:1,25:1,26:1,27:1,31:1,47:1};
+/* Абстрактные темы: безопасны только вопросы «Что значит X?» и «А X?» */
+var WW_HARD_T={2:1,3:1,12:1,17:1,23:1,24:1,28:1,29:1,30:1,32:1,35:1,36:1,
+               37:1,38:1,39:1,40:1,43:1,46:1,48:1};
+/* «Это X» не подходит: числа, время, направления */
+var WW_NOTHIS_T={1:1,2:1,17:1};
+/* Вместо «Я люблю X» — «Я чувствую X» (эмоции, симптомы, ощущения) */
+var WW_FEEL_T={18:1,21:1,44:1};
 function wwSents(w, ti){
   var out=[], pos=wwPos(w,ti), X=w.h, P=String(w.p||''), R=wwShort(w.r);
   if(w.e){   // реальное предложение из данных — роль определяется позицией слова
@@ -1628,24 +1669,44 @@ function wwSents(w, ti){
     out.push(wwMk('这个',X,'吗？','zhè ge ',P,' ma','Это ',R,'?','pred','сказуемое'));
   }else if(pos==='adv'){
     if(!WW_INTERROG_H[X]) out.push(wwMk('他',X,'就到了。','tā ',P,' jiù dào le','Он ',R,' приходит.','misc','обстоятельство'));
-    out.push(wwMk(X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
+    out.push(wwMk('',X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
   }else if(pos==='deg'){
     out.push(wwMk('这个',X,'漂亮。','zhè ge ',P+' piàoliang','','Это ',R+' красиво.','','misc','обстоятельство'));
     out.push(wwMk('你',X,'高吗？','nǐ ',P+' gāo ma','','Ты ',R+' высокий?','','pred','сказуемое'));
   }else if(pos==='conj'){
-    out.push(wwMk(X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
+    out.push(wwMk('',X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
   }else if(pos==='cls'){
     out.push(wwMk('我有三',X,'。','wǒ yǒu sān ',P,'','У меня есть три ',R,'.','obj','классификатор'));
-    out.push(wwMk(X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
-  }else{   // существительное
-    out.push(wwMk('这是',X,'。','zhè shì ',P,'','Это ',R,'.','obj','дополнение'));
-    out.push(wwMk(X,'在哪里？','',P,' zài nǎ lǐ','','Где ',R,'?','subj','подлежащее'));
+    out.push(wwMk('',X,'是什么意思？','',P,' shì shén me yìsi','','Что значит «',R,'»?','misc','служебное'));
+  }else{   // существительное — шаблоны выбираются по теме слова и варьируются по номеру,
+           // первым идёт реальный пример из данных (самый корректный)
+    function nS(z0,z2,p0,p2,r0,r2,k,t){ return wwMk(z0,X,z2, p0,P,p2, r0,R,r2, k,t); }
+    var T_THIS =function(){ return nS('这是','。','zhè shì ','','Это ','.','obj','дополнение'); };
+    var T_LIKE =function(){ return nS('我喜欢','。','wǒ xǐhuān ','','Я люблю ','.','obj','дополнение'); };
+    var T_FEEL =function(){ return nS('我觉得','。','wǒ juéde ','','Я чувствую ','.','pred','сказуемое'); };
+    var T_HAVE =function(){ return nS('我有','。','wǒ yǒu ','','У меня есть ','.','obj','дополнение'); };
+    var T_WHERE=function(){ return nS('','在哪里？','',' zài nǎ lǐ','Где ','?','subj','подлежащее'); };
+    var T_GIVE =function(){ return nS('请给我','。','qǐng gěi wǒ ','','Дайте мне ','.','obj','дополнение'); };
+    var T_MEANS=function(){ return nS('','是什么意思？','',' shì shén me yìsi','Что значит «','»?','misc','служебное'); };
+    var T_NE   =function(){ return nS('','呢？','',' ne','А ','?','misc','вопросительное'); };
+    var pool;
+    if(WW_PRON_H[X])       pool=[T_THIS, T_NE, T_WHERE];
+    else if(ti===1)        pool=[T_HAVE, T_GIVE, T_MEANS, T_NE];              // числа
+    else if(WW_FEEL_T[ti]) pool=[T_FEEL, T_MEANS, T_NE];                      // чувства/симптомы
+    else if(WW_HARD_T[ti]) pool=WW_NOTHIS_T[ti] ? [T_MEANS, T_NE]            // время/направления
+                                                : [T_MEANS, T_NE, T_THIS];
+    else{
+      pool=[T_THIS, T_LIKE, T_HAVE];
+      if(WW_LOC_T[ti]) pool.push(T_WHERE);   // «Где X?» — только для конкретных тем
+      if(WW_OBJ_T[ti]) pool.push(T_GIVE);
+    }
+    var off=(((w.n||0)%pool.length)+pool.length)%pool.length, k;
+    for(k=0;k<pool.length && out.length<3;k++) out.push(pool[(off+k)%pool.length]());
   }
   return out.slice(0,3);
 }
 var WW_COLLOC={
-  n:{ base:[{h:'大的',p:'dà de',r:'большой'},{h:'小的',p:'xiǎo de',r:'маленький'},
-            {h:'新的',p:'xīn de',r:'новый'},{h:'好的',p:'hǎo de',r:'хороший'}],
+  n:{ base:[],     // для существительных только подборки по теме или ручные из wordwork.js
       topics:{
         6:[{h:'好吃的',p:'hǎochī de',r:'вкусный'},{h:'辣的',p:'là de',r:'острый'},
            {h:'甜的',p:'tián de',r:'сладкий'},{h:'新鲜的',p:'xīnxiān de',r:'свежий'}],
@@ -1656,21 +1717,21 @@ var WW_COLLOC={
         11:[{h:'暖和的',p:'nuǎnhuo de',r:'тёплый'},{h:'便宜的',p:'piányi de',r:'дешёвый'},
             {h:'时尚的',p:'shíshàng de',r:'модный'},{h:'新的',p:'xīn de',r:'новый'}],
         15:[{h:'快的',p:'kuài de',r:'быстрый'},{h:'方便的',p:'fāngbiàn de',r:'удобный'},
-            {h:'新的',p:'xīn de',r:'новый'},{h:'大的',p:'dà de',r:'большой'}],
+            {h:'安全的',p:'ānquán de',r:'безопасный'},{h:'新的',p:'xīn de',r:'новый'}],
         3:[{h:'晴朗的',p:'qínglǎng de',r:'ясный'},{h:'潮湿的',p:'cháoshī de',r:'влажный'},
            {h:'寒冷的',p:'hánlěng de',r:'холодный'},{h:'炎热的',p:'yánrè de',r:'жаркий'}],
         5:[{h:'健康的',p:'jiànkāng de',r:'здоровый'},{h:'疼的',p:'téng de',r:'болезненный'},
            {h:'高的',p:'gāo de',r:'высокий'},{h:'大的',p:'dà de',r:'большой'}],
         4:[{h:'幸福的',p:'xìngfú de',r:'счастливый'},{h:'忙的',p:'máng de',r:'занятый'},
-           {h:'新的',p:'xīn de',r:'новый'},{h:'好的',p:'hǎo de',r:'хороший'}],
-        9:[{h:'干净的',p:'gānjìng de',r:'чистый'},{h:'大的',p:'dà de',r:'большой'},
-           {h:'新的',p:'xīn de',r:'новый'},{h:'好的',p:'hǎo de',r:'хороший'}],
-        10:[{h:'干净的',p:'gānjìng de',r:'чистый'},{h:'新的',p:'xīn de',r:'новый'},
-            {h:'大的',p:'dà de',r:'большой'},{h:'好的',p:'hǎo de',r:'хороший'}],
-        13:[{h:'新的',p:'xīn de',r:'новый'},{h:'好的',p:'hǎo de',r:'хороший'},
-            {h:'忙的',p:'máng de',r:'занятый'},{h:'大的',p:'dà de',r:'большой'}],
+           {h:'开心的',p:'kāixīn de',r:'весёлый'},{h:'温柔的',p:'wēnróu de',r:'нежный'}],
+        9:[{h:'干净的',p:'gānjìng de',r:'чистый'},{h:'舒服的',p:'shūfu de',r:'уютный'},
+           {h:'漂亮的',p:'piàoliang de',r:'красивый'},{h:'大的',p:'dà de',r:'большой'}],
+        10:[{h:'干净的',p:'gānjìng de',r:'чистый'},{h:'好用的',p:'hǎoyòng de',r:'удобный в употреблении'},
+            {h:'新的',p:'xīn de',r:'новый'},{h:'便宜的',p:'piányi de',r:'дешёвый'}],
+        13:[{h:'新的',p:'xīn de',r:'новый'},{h:'忙的',p:'máng de',r:'занятый'},
+            {h:'安静的',p:'ānjìng de',r:'тихий'},{h:'干净的',p:'gānjìng de',r:'чистый'}],
         16:[{h:'热闹的',p:'rènao de',r:'оживлённый'},{h:'安静的',p:'ānjìng de',r:'тихий'},
-            {h:'大的',p:'dà de',r:'большой'},{h:'新的',p:'xīn de',r:'новый'}]
+            {h:'方便的',p:'fāngbiàn de',r:'удобный'},{h:'大的',p:'dà de',r:'большой'}]
       }},
   v:{ base:[{h:'很',p:'hěn',r:'очень'},{h:'常常',p:'cháng cháng',r:'часто'},
             {h:'一起',p:'yìqǐ',r:'вместе'},{h:'已经',p:'yǐjīng',r:'уже'},
@@ -1752,9 +1813,16 @@ function wwCollocs(w, ti){
   if(ov && ov.adj && ov.adj.length) return ov.adj.slice(0,5);
   if(WW_QCOLLOC[w.h]) return WW_QCOLLOC[w.h].slice(0,5);
   if(WW_PRON_COLLOC[w.h]) return WW_PRON_COLLOC[w.h].slice(0,5);
-  var pool=WW_COLLOC[wwPos(w, ti)];
+  var pos=wwPos(w, ti);
+  var pool=WW_COLLOC[pos];
   if(!pool) return [];
-  var out=[], seen={}, list=(pool.topics[ti]||[]).concat(pool.base), i;
+  var list;
+  if(pos==='n'){
+    list=(pool.topics[ti]||[]).slice();   // у существительных — только подборка по теме,
+  }else{                                  // иначе одинаковые «大的/小的» для всех слов
+    list=(pool.topics[ti]||[]).concat(pool.base||[]);
+  }
+  var out=[], seen={}, i;
   for(i=0;i<list.length && out.length<5;i++){
     if(seen[list[i].h]) continue;
     seen[list[i].h]=1; out.push(list[i]);
@@ -1859,7 +1927,21 @@ document.getElementById('stage').addEventListener('click', function(e){
   var act=b.getAttribute('data-act');
   if(act==='know'||act==='again'){ answerCards(act); }
   else if(act==='menu'){ renderTopics(); show('scr-topics'); }
-  else if(act==='restart'){ startSession(sess.ex, sess.topicIdx); }
+  else if(act==='restart'){
+    if(isMatchEx(sess.ex)||sess.ex==='classifier'){ startSession(sess.ex, sess.topicIdx); }
+    else{
+      // после прохождения расписание пустое — «Ещё раз» повторяет раздел целиком
+      var rq=buildQueue(sess.topicIdx);
+      if(!rq.length) rq=fullQueue(sess.topicIdx);
+      sess={ex:sess.ex, queue:rq, total:rq.length, topicIdx:sess.topicIdx, know:0, wrong:0, opts:null};
+      if(sess.total===0) renderEmpty(); else renderCurrent();
+    }
+  }
+  else if(act==='repeat'){
+    var qq=fullQueue(sess.topicIdx);
+    sess={ex:sess.ex, queue:qq, total:qq.length, topicIdx:sess.topicIdx, know:0, wrong:0, opts:null};
+    if(sess.total===0) renderEmpty(); else renderCurrent();
+  }
   else if(act==='fresh'){
     var pool=scopeWords(sess.topicIdx), q=[];
     for(var i=0;i<pool.length;i++){ if(!rec(curLang,pool[i].w.n)) q.push({w:pool[i].w, ti:pool[i].ti, again:0, rw:0}); }
@@ -1886,6 +1968,15 @@ document.addEventListener('keydown', function(e){
 });
 
 renderMenu(); renderSettings();
+
+/* отладочный доступ к внутренностям: открывать с ?debug=1 */
+if(/[?&]debug=1/.test(location.search)){
+  window.__WW={wwPos:wwPos, wwSents:wwSents, wwCollocs:wwCollocs,
+    buildQueue:buildQueue, fullQueue:fullQueue, renderEmpty:renderEmpty,
+    speak:speak, startSession:startSession, renderCurrent:renderCurrent,
+    renderWordWork:renderWordWork,
+    sess:function(){ return sess; }, setSess:function(s){ sess=s; }};
+}
 })();
 </script>
 </body>
