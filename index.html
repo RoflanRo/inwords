@@ -305,7 +305,7 @@
     <div class="set-row">
       <span>Сколько слов доступно для изучения</span>
       <span class="seg" data-k="limit">
-        <button data-v="100">100</button><button data-v="300">300</button><button data-v="2000">все</button>
+        <button data-v="100">100</button><button data-v="300">300</button><button data-v="9999">все</button>
       </span>
     </div>
   </div>
@@ -416,6 +416,7 @@ function load(){
     var s=JSON.parse(localStorage.getItem(LS_KEY));
     if(s && s.prog){
       if(s.imgv!==2){ s.img={}; s.imgv=2; }   // старый кеш — картинки по русскому переводу, не соответствуют словам
+      if(s.limit===2000) s.limit=9999;        // «все» = весь словарь (теперь >2000 слов)
       for(var k in base){ if(s[k]===undefined) s[k]=base[k]; }
       for(var i=0;i<LANG_KEYS.length;i++){
         var p=s.prog[LANG_KEYS[i]]||{};
