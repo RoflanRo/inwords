@@ -12,14 +12,14 @@
 
    Примеры: */
 window.INWORDS_WW = window.INWORDS_WW || {};
-window.INWORDS_WW[113] = {   // 太阳 — солнце
+window.INWORDS_WW[255] = {   // 太阳 — солнце (n = HEAD/v3 numbering)
   adj: [
     {h:'明亮的', p:'míngliàng de', r:'яркая'},
     {h:'炎热的', p:'yánrè de',    r:'жаркий'},
     {h:'温暖的', p:'wēnnuǎn de',  r:'тёплый'}
   ]
 };
-window.INWORDS_WW[1202] = {  // 月光 — лунный свет
+window.INWORDS_WW[2119] = {  // 月光 — лунный свет (n = HEAD/v3 numbering)
   adj: [
     {h:'明亮的', p:'míngliàng de', r:'яркая'},
     {h:'柔和的', p:'róuhé de',     r:'мягкий'},
