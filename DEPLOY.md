@@ -26,12 +26,12 @@ scp inwords-backend-v1.tar inwords@104.156.149.194:artifacts/
 # на сервере:
 podman load -i ~/artifacts/inwords-backend-v1.tar
 ```
-Новый тег на каждый релиз (сейчас `v3`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
+Новый тег на каждый релиз (сейчас `v4`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
 
 ## Переключение юнита (ОБЯЗАТЕЛЬНО!)
 `/home/inwords/.config/containers/systemd/inwords-backend.container`:
-- **текущее `Image=`**: `localhost/inwords-backend:v3` (релиз 07.12.2026)
-- **прежнее значение `Image=`**: `localhost/inwords-backend:v2` (для отката; ещё есть `v1` и `localhost/inwords-demo:v1`)
+- **текущее `Image=`**: `localhost/inwords-backend:v4` (релиз 13.12.2026)
+- **прежнее значение `Image=`**: `localhost/inwords-backend:v3` (для отката; дальше `v2`, `v1` и `localhost/inwords-demo:v1`)
 - `PublishPort=127.0.0.1:18828:8080` — сохранить
 ```bash
 sed -i 's|Image=localhost/inwords-backend:v1|Image=localhost/inwords-backend:v2|' \
@@ -43,7 +43,7 @@ systemctl --user status inwords-backend.service --no-pager
 
 ## Проверки (обязательны все)
 ```bash
-podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v1, Up
+podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v4, Up
 curl -fsS http://127.0.0.1:18828/api/health         # {"status":"ok"}
 curl -fsS https://inwords.pawgram.art/api/health    # {"status":"ok"}
 curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|logo\.png'
@@ -70,3 +70,6 @@ curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|logo\.png'
   (первое нажатие молчало, второе обрывалось), расширенные пулы предложений
   в «Работе со словом» (живой пример из данных первым, дальше — разные шаблоны
   по номеру слова), размер index.html 104684 байт.
+- 13.12.2026: релиз `inwords-backend:v4` — 6040 слов (HSK 3.0 L1–L6 + свои),
+  в data.js 1868767 байт (признак — слова с n>5032, например «太阳» n=255
+  и новые L6), index.html 104800 байт.
