@@ -270,6 +270,125 @@
   .endcard p{font-size:17px; color:#555; margin:6px 0 22px; line-height:1.6}
   .endcard .row2{display:flex; gap:12px}
   .endcard .row2 button{flex:1}
+
+  /* ---------- HSK trial test ---------- */
+  .hskbtn{
+    display:flex; flex-direction:column; gap:2px; width:100%; cursor:pointer;
+    border:3px solid var(--ink); border-radius:18px; background:var(--cn);
+    color:var(--cn-ink); padding:15px 20px; font-size:25px; font-weight:900;
+    box-shadow:4px 4px 0 var(--ink); margin-bottom:24px; text-align:left;
+    font-family:inherit; text-shadow:2px 2px 0 #7a0016;
+  }
+  .hskbtn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
+  .hskbtn small{font-size:13px; font-weight:700; color:#ffd7dd; text-shadow:none}
+  .hsk-info{border:3px solid var(--ink); border-radius:16px; background:#fff7f8;
+    padding:13px 16px; font-size:14px; line-height:1.55; color:#444; margin-bottom:16px}
+  .hsk-info b{color:var(--cn)}
+  .hsk-lvgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(175px,1fr)); gap:13px; margin-bottom:20px}
+  .hsk-lv{border:3px solid var(--ink); border-radius:16px; background:#fff; box-shadow:4px 4px 0 var(--ink);
+    padding:13px 14px; cursor:pointer; text-align:left; font-family:inherit}
+  .hsk-lv:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
+  .hsk-lv .lvname{font-size:25px; font-weight:900; color:var(--cn)}
+  .hsk-lv .lvmeta{font-size:12.5px; color:#555; line-height:1.55; margin-top:5px; font-weight:700}
+  .hsk-lv .lvbest{display:inline-block; margin-top:8px; font-size:12px; font-weight:900; padding:3px 9px; border-radius:8px; background:#eee; color:#666}
+  .hsk-lv .lvbest.pass{background:#d8f5e6; color:#0a8a4a}
+  .hsk-hist{border:3px solid var(--ink); border-radius:16px; padding:12px 14px; margin-bottom:18px; background:#fff}
+  .hsk-hist h4{margin:0 0 8px; font-size:16px}
+  .hsk-hist table{width:100%; border-collapse:collapse; font-size:13px}
+  .hsk-hist td{padding:5px 6px; border-bottom:1px solid #eee; font-weight:700}
+  .hsk-hist td:last-child{text-align:right}
+  .hsk-hist .pass{color:#0a8a4a} .hsk-hist .fail{color:var(--red)}
+  .hsk-weakbtn{width:100%; margin-bottom:18px; font-size:17px}
+  /* test screen */
+  .hsk-top{display:flex; align-items:center; gap:10px; margin-bottom:10px}
+  .hsk-top .hsec{font-weight:900; font-size:15px; color:var(--cn); flex:1; line-height:1.3}
+  .hsk-timer{font-size:19px; font-weight:900; font-variant-numeric:tabular-nums; border:3px solid var(--ink); border-radius:10px; padding:4px 10px; background:#fff}
+  .hsk-timer.low{background:var(--red); color:#fff; border-color:var(--red); animation:blink 1s step-end infinite}
+  @keyframes blink{50%{opacity:.55}}
+  .hsk-secband{background:var(--cn); color:#fff; border:3px solid var(--ink); border-radius:12px 12px 0 0;
+    padding:8px 14px; font-size:17px; font-weight:900; display:flex; justify-content:space-between; align-items:center}
+  .hsk-secband .sub{font-size:13px; font-weight:700; color:#ffd7dd}
+  .hsk-card{border:3px solid var(--ink); border-top:0; border-radius:0 0 12px 12px; background:#fff; padding:16px; box-shadow:4px 4px 0 var(--ink)}
+  .hsk-qnum{font-size:13px; font-weight:900; color:#999; margin-bottom:6px}
+  .hsk-prompt{font-size:16.5px; font-weight:700; margin-bottom:10px; line-height:1.5}
+  .hsk-hanzi{font-size:42px; font-weight:900; text-align:center; margin:10px 0; letter-spacing:6px; font-family:'Microsoft YaHei',Arial,sans-serif; cursor:pointer}
+  .hsk-sent{font-size:27px; font-weight:900; text-align:center; line-height:1.7; margin:8px 0; font-family:'Microsoft YaHei',Arial,sans-serif; cursor:pointer}
+  .hsk-pin{font-size:15px; color:#777; text-align:center; margin-bottom:6px}
+  .hsk-audio{display:flex; justify-content:center; gap:12px; margin:14px 0}
+  .hsk-audio button{font-size:26px; min-width:78px; height:58px}
+  .hsk-opts{display:flex; flex-direction:column; gap:10px; margin-top:12px}
+  .hsk-opt{display:flex; align-items:center; gap:12px; width:100%; text-align:left; cursor:pointer;
+    border:2px solid var(--cn); border-radius:12px; background:#fff; padding:11px 14px;
+    font-size:17px; font-weight:700; font-family:inherit; color:var(--ink)}
+  .hsk-opt .ab{flex:none; width:34px; height:34px; border:2px solid var(--cn); border-radius:8px; background:#fdeef1;
+    color:var(--cn); font-weight:900; display:flex; align-items:center; justify-content:center; font-size:15px}
+  .hsk-opt:active{background:#fff5f7}
+  .hsk-opt.ok{border-color:#00a35a; background:#e4f9ee}
+  .hsk-opt.ok .ab{border-color:#00a35a; background:#00cc66; color:#fff}
+  .hsk-opt.bad{border-color:var(--red); background:#ffe9e9}
+  .hsk-opt.bad .ab{border-color:var(--red); background:var(--red); color:#fff}
+  .hsk-opt.dis{pointer-events:none; opacity:.75}
+  .hsk-input{width:100%; font-size:27px; font-weight:900; text-align:center; padding:12px; border:3px solid var(--ink);
+    border-radius:12px; font-family:'Microsoft YaHei',Arial,sans-serif}
+  .hsk-chips{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:12px 0}
+  .hsk-chip{border:2px solid var(--ink); border-radius:10px; background:#fff; font-size:23px; font-weight:900;
+    padding:8px 12px; cursor:pointer; font-family:'Microsoft YaHei',Arial,sans-serif; box-shadow:2px 2px 0 var(--ink); font-family:inherit}
+  .hsk-chip.used{visibility:hidden}
+  .hsk-built{min-height:58px; border:3px dashed #bbb; border-radius:12px; padding:9px; display:flex; flex-wrap:wrap;
+    gap:8px; justify-content:center; align-items:center; margin-bottom:12px; background:#fffdf5}
+  .hsk-built:empty::after{content:'… нажимайте слова по порядку …'; color:#aaa; font-size:13px; font-weight:700}
+  .hsk-fb{margin-top:12px; padding:11px 14px; border-radius:12px; font-weight:800; font-size:15px; display:none; line-height:1.5}
+  .hsk-fb.show{display:block}
+  .hsk-fb.ok{background:#e4f9ee; color:#0a8a4a; border:2px solid #00a35a}
+  .hsk-fb.bad{background:#ffe9e9; color:#c40000; border:2px solid var(--red)}
+  .hsk-nav{display:flex; gap:10px; margin-top:14px}
+  .hsk-nav button{flex:1; font-size:17px}
+  .hsk-secintro{text-align:center; padding:34px 16px}
+  .hsk-secintro .big{font-size:36px; font-weight:900; color:var(--cn); margin-bottom:4px}
+  .hsk-secintro .ru{font-size:20px; font-weight:900; margin-bottom:10px}
+  .hsk-secintro .cnt{font-size:15.5px; color:#555; margin-bottom:24px; line-height:1.7; font-weight:700}
+  /* result */
+  .hsk-score{border:3px solid var(--ink); border-radius:18px; box-shadow:5px 5px 0 var(--ink); overflow:hidden; margin-bottom:18px; background:#fff}
+  .hsk-score .hdr{background:#00a35a; color:#fff; padding:14px; text-align:center; font-size:21px; font-weight:900}
+  .hsk-score .hdr.fail{background:#8a0000}
+  .hsk-score .body{padding:16px}
+  .hsk-score .pct{font-size:52px; font-weight:900; text-align:center; line-height:1.1}
+  .hsk-score .pct.pass{color:#00a35a} .hsk-score .pct.fail{color:var(--red)}
+  .hsk-score .verdict{text-align:center; font-size:15px; font-weight:900; color:#777; margin-bottom:6px}
+  .hsk-score table{width:100%; border-collapse:collapse; font-size:15px; margin-top:8px}
+  .hsk-score td{padding:6px 8px; border-bottom:1px solid #eee; font-weight:700}
+  .hsk-score td:last-child{text-align:right}
+  .hsk-wrongs{border:3px solid var(--ink); border-radius:16px; padding:12px 14px; margin-bottom:18px; background:#fff}
+  .hsk-wrongs h4{margin:0 0 6px; font-size:16px}
+  .hsk-wrow{display:flex; gap:10px; align-items:center; padding:8px 4px; border-bottom:1px solid #eee; cursor:pointer; font-size:14px}
+  .hsk-wrow:last-child{border-bottom:0}
+  .hsk-wrow .num{font-weight:900; color:#999; width:36px; flex:none; font-size:13px}
+  .hsk-wrow .zh{font-size:19px; font-weight:900; font-family:'Microsoft YaHei',sans-serif; cursor:pointer}
+  .hsk-wrow .yr{color:var(--red); font-weight:700; font-size:13px}
+  .hsk-wrow .cr{color:#0a8a4a; font-weight:700; font-size:13px}
+  /* side panel */
+  .hsk-panel{position:fixed; top:0; right:0; height:100vh; width:min(360px,92vw); z-index:80; background:#fff;
+    border-left:3px solid var(--ink); box-shadow:-8px 0 24px rgba(0,0,0,.18); transform:translateX(110%);
+    transition:transform .25s ease; overflow-y:auto; padding:18px 16px 30px}
+  .hsk-panel.open{transform:none}
+  .hsk-panel .pclose{position:absolute; top:12px; right:12px; width:38px; height:38px; border:3px solid var(--ink);
+    border-radius:10px; background:#fff; font-size:17px; font-weight:900; cursor:pointer}
+  .hsk-panel .pw-h{font-size:37px; font-weight:900; font-family:'Microsoft YaHei',sans-serif; line-height:1.3; padding-right:44px; cursor:pointer}
+  .hsk-panel .pw-pin{font-size:16.5px; color:#777; margin:2px 0 8px}
+  .hsk-panel .pw-ru{font-size:21px; font-weight:900; color:var(--cn); margin-bottom:8px}
+  .hsk-panel .pw-tags{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px}
+  .hsk-panel .pw-tag{font-size:12px; font-weight:900; border:2px solid var(--ink); border-radius:8px; padding:2px 8px; background:#fff7f8}
+  .hsk-panel .pw-sec{border-top:2px solid #eee; padding-top:10px; margin-top:10px}
+  .hsk-panel .pw-sec h5{margin:0 0 6px; font-size:13.5px; color:var(--cn); text-transform:uppercase; letter-spacing:.5px}
+  .hsk-panel .pw-ex{background:#f7f7f7; border-radius:10px; padding:10px 12px; font-size:15px; line-height:1.6}
+  .hsk-panel .pw-ex .zh{font-size:19px; font-weight:900; font-family:'Microsoft YaHei',sans-serif; cursor:pointer}
+  .hsk-panel .pw-ex .pin{color:#777; font-size:13px}
+  .hsk-panel .pw-an{background:#fff3f4; border:2px solid var(--cn); border-radius:12px; padding:11px 12px;
+    font-size:14px; line-height:1.65; margin-bottom:12px; font-weight:700}
+  .hsk-panel .pw-an b{color:var(--cn)}
+  .hsk-panel .pw-an .your{color:var(--red); font-weight:900}
+  .hsk-panel .pw-an .right{color:#0a8a4a; font-weight:900}
+  .hsk-panel .pw-speak{display:flex; gap:10px; margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -279,6 +398,7 @@
   <h1 class="logo"><img src="logo.png" alt="InWords"></h1>
   <p class="tag">карточки для запоминания слов</p>
   <div class="langs" id="langList"></div>
+  <button class="hskbtn" data-go="scr-hsk">🎯 Пробный тест HSK 3.0<small>уровни 1–6 · 听力 · 阅读 · 书写 — как на настоящем экзамене</small></button>
   <div class="menu-links">
     <button data-go="scr-stats">📊 Статистика</button>
     <button data-go="scr-settings">⚙ Настройки</button>
@@ -380,6 +500,26 @@
   </div>
   <div class="stagewrap" id="stage"></div>
 </section>
+
+<!-- ============ HSK TRIAL TEST ============ -->
+<section class="screen" id="scr-hsk">
+  <div class="topbar">
+    <button class="icon-btn" data-go="scr-menu">←</button>
+    <h2>🎯 Пробный тест HSK 3.0</h2>
+  </div>
+  <div id="hskBody"></div>
+</section>
+
+<section class="screen" id="scr-hsktest">
+  <div class="hsk-top" id="hskTop"></div>
+  <div class="pbar"><i id="hskBar" style="width:0%"></i><b id="hskBarTxt"></b></div>
+  <div id="hskStage"></div>
+</section>
+
+<aside class="hsk-panel" id="hskPanel">
+  <button class="pclose" id="hskPanelClose" title="закрыть">✕</button>
+  <div id="hskPanelBody"></div>
+</aside>
 
 <script src="data.js"></script>
 <script src="wordwork.js"></script>
@@ -2010,7 +2150,12 @@ if(/[?&]debug=1/.test(location.search)){
     renderWordWork:renderWordWork,
     sess:function(){ return sess; }, setSess:function(s){ sess=s; }};
 }
+
+/* API для hsk.js (пробный тест HSK 3.0) */
+window.HSKAPI={D:D, show:show, speak:speak, esc:esc, shuffle:shuffle, save:save,
+  store:store, LS_KEY:LS_KEY, LANGS:LANGS, today:today};
 })();
 </script>
+<script src="hsk.js"></script>
 </body>
 </html>
