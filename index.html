@@ -391,6 +391,62 @@
   .hsk-panel .pw-an .your{color:var(--red); font-weight:900}
   .hsk-panel .pw-an .right{color:#0a8a4a; font-weight:900}
   .hsk-panel .pw-speak{display:flex; gap:10px; margin-bottom:10px}
+  /* ---------- Игровой зал: пазлы-алфавиты ---------- */
+  .gamesbtn{background:linear-gradient(135deg,#7C4DFF,#448AFF) !important; border-color:var(--ink) !important}
+  .gamesbtn small{color:#e8e6ff !important}
+  .gz-cards{display:flex; flex-direction:column; gap:12px; margin-top:14px}
+  .gz-card{display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left;
+    background:#fff; border:3px solid var(--ink); border-radius:14px; padding:14px 16px;
+    box-shadow:4px 4px 0 var(--ink); font-size:16px; cursor:pointer; transition:.08s}
+  .gz-card:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
+  .gz-card .gz-ico{font-size:26px}
+  .gz-card b{font-size:17px}
+  .gz-card small{color:#666; font-size:13px}
+  .gz-card em{font-style:normal; font-size:13px; font-weight:800; color:#7C4DFF}
+  .gz-card.gz-soon{opacity:.55; filter:grayscale(.4)}
+  #scr-games, #scr-alphabet, #scr-puzzle{max-width:640px; margin:0 auto; width:100%}
+  #alphabetBody{margin-top:12px}
+
+  .pz-head{display:flex; align-items:center; gap:10px; margin-bottom:8px}
+  .pz-title{font-size:18px; font-weight:900; flex:1}
+  .pz-awards{font-weight:800; color:#7C4DFF}
+  .pz-progress{height:12px; background:#eee; border:2px solid var(--ink); border-radius:8px; overflow:hidden; margin-bottom:12px}
+  .pz-progress-in{height:100%; background:linear-gradient(90deg,#7C4DFF,#448AFF); transition:width .35s}
+  .pz-body{display:flex; gap:14px; align-items:flex-start}
+  .pz-board{display:grid; grid-template-columns:repeat(4,1fr); gap:4px; width:260px; flex:0 0 260px;
+    background:#fff; border:3px solid var(--ink); border-radius:12px; padding:6px; box-shadow:4px 4px 0 var(--ink)}
+  .pz-cell{aspect-ratio:1; background-color:#ECEFF1; background-repeat:no-repeat; border-radius:6px;
+    display:flex; align-items:center; justify-content:center; font-weight:900; color:#90A4AE;
+    position:relative; transition:transform .2s}
+  .pz-cell::after{content:'?'; font-size:16px; opacity:.7}
+  .pz-cell.pz-on::after{content:''}
+  .pz-cell.pz-on{background-color:#fff; animation:pzflip .4s}
+  .pz-cell.pz-pop{transform:scale(1.12)}
+  @keyframes pzflip{0%{transform:rotateY(90deg)}100%{transform:rotateY(0)}}
+  .pz-side{flex:1; min-width:0}
+  .pz-prompt{font-size:15px; font-weight:700; color:#555; margin-bottom:6px}
+  .pz-big{font-size:56px; font-weight:900; line-height:1.15; margin-bottom:12px; text-align:center;
+    background:#fff; border:3px solid var(--ink); border-radius:12px; padding:10px; box-shadow:4px 4px 0 var(--ink);
+    word-break:break-all}
+  .pz-big.pz-glyph{font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-size:48px}
+  .pz-opts{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .pz-opt{font-size:18px; font-weight:800; padding:12px 8px; background:#fff; border:3px solid var(--ink);
+    border-radius:10px; box-shadow:3px 3px 0 var(--ink); cursor:pointer; transition:.08s}
+  .pz-opt:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink)}
+  .pz-opt.pz-ok{background:#C8E6C9; border-color:#2E7D32; box-shadow:3px 3px 0 #2E7D32}
+  .pz-opt.pz-bad{background:#FFCDD2; border-color:#C62828; animation:pszake .3s}
+  @keyframes pszake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .pz-hint{min-height:22px; margin-top:10px; font-size:14px; font-weight:700; color:#E65100}
+  .pz-fin{font-size:20px; font-weight:900; margin-bottom:10px}
+  .pz-fin-img{width:100%; max-width:240px; border:3px solid var(--ink); border-radius:12px;
+    box-shadow:4px 4px 0 var(--ink); animation:pzoom .5s}
+  @keyframes pzoom{0%{transform:scale(.6); opacity:0}100%{transform:scale(1); opacity:1}}
+  .pz-fin-sub{font-weight:800; color:#7C4DFF; margin:10px 0}
+  .pz-fin .btn{margin-right:8px}
+  @media (max-width:560px){
+    .pz-body{flex-direction:column}
+    .pz-board{width:100%; flex:1 1 auto; max-width:320px; align-self:center}
+  }
 </style>
 </head>
 <body>
@@ -401,6 +457,7 @@
   <p class="tag">карточки для запоминания слов</p>
   <div class="langs" id="langList"></div>
   <button class="hskbtn" data-go="scr-hsk">🎯 Пробный тест HSK 3.0<small>уровни 1–6 · 听力 · 阅读 · 书写 — как на настоящем экзамене</small></button>
+  <button class="hskbtn gamesbtn" data-go="scr-games">🎮 Игровой зал<small>пазлы-алфавиты японского и корейского · пазлы HSK · прыжки</small></button>
   <div class="menu-links">
     <button data-go="scr-stats">📊 Статистика</button>
     <button data-go="scr-settings">⚙ Настройки</button>
@@ -522,6 +579,30 @@
   <button class="pclose" id="hskPanelClose" title="закрыть">✕</button>
   <div id="hskPanelBody"></div>
 </aside>
+
+<!-- ============ ИГРОВОЙ ЗАЛ ============ -->
+<section class="screen" id="scr-games">
+  <div class="topbar">
+    <button class="icon-btn" data-go="scr-menu">←</button>
+    <h2>🎮 Игровой зал</h2>
+  </div>
+  <div id="gamesBody"></div>
+</section>
+
+<!-- ============ АЛФАВИТЫ ============ -->
+<section class="screen" id="scr-alphabet">
+  <div class="topbar">
+    <button class="icon-btn" data-go="scr-games">←</button>
+    <h2>🔤 Пазлы-алфавиты</h2>
+  </div>
+  <p class="tag">Отвечай правильно — открывай кусочки пазла. Собери картинку 4×6!</p>
+  <div id="alphabetBody"></div>
+</section>
+
+<!-- ============ ПАРТИЯ ПАЗЛА ============ -->
+<section class="screen" id="scr-puzzle">
+  <div id="puzzleBoard"></div>
+</section>
 
 <script src="data.js"></script>
 <script src="wordwork.js"></script>
@@ -2211,5 +2292,6 @@ window.HSKAPI={D:D, show:show, speak:speak, esc:esc, shuffle:shuffle, save:save,
 })();
 </script>
 <script src="hsk.js"></script>
+<script src="games.js"></script>
 </body>
 </html>
