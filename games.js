@@ -216,6 +216,35 @@ function makeQuestion(alpha, last){
 }
 function makeQuestionOld(alpha){ /* не используется */ return null; }
 
+/* HSK-вопрос: переиспользуем генератор экзамена из hsk.js (A.makeQ).
+   Секции только l/r (письмо wo/wt в пазл не годятся). */
+function makeHskQuestion(){
+  var lv = P.lv, used = P.used;
+  var sec = (Math.random() < 0.65) ? 'r' : 'l';
+  var type;
+  if(sec === 'r'){ type = ['rt','ri','rs','rf'][Math.floor(Math.random()*4)]; }
+  else { type = ['lw','lz','ls'][Math.floor(Math.random()*3)]; }
+  var q = A.makeQ(sec, type, lv, used);
+  var opts = [], answer = null;
+  for(var i=0; i<q.opts.length; i++){
+    opts.push(q.opts[i].t);
+    if(q.opts[i].ok) answer = q.opts[i].t;
+  }
+  var prompt, big = null, audio = null, pin = q.pin || '';
+  switch(q.type){
+    case 'rt':  prompt = 'Выбери перевод иероглифа';     big = q.shown;
+                if(q.w && q.w.p) pin = q.w.p; break;
+    case 'ri':  prompt = 'Какой это иероглиф?';           big = q.shown; break;
+    case 'rs':  prompt = 'Выбери перевод предложения';    big = q.shown; break;
+    case 'rf':  prompt = 'Вставь пропущенное слово';      big = q.shown; break;
+    case 'lw':  prompt = 'Прослушай и выбери перевод';    audio = q.audio; break;
+    case 'lz':  prompt = 'Прослушай и выбери иероглиф';   audio = q.audio; break;
+    default:    prompt = 'Прослушай и выбери перевод';    audio = q.audio; break;
+  }
+  return {kind:'hsk', type:q.type, prompt:prompt, big:big, pin:pin,
+          audio:audio, opts:opts, answer:answer, w:q.w, item:null};
+}
+
 /* ---------------- партия ---------------- */
 var P = null;   // текущая партия
 
@@ -223,9 +252,18 @@ function startPuzzle(key){
   var alpha = ALPHABETS[key];
   if(!alpha) return;
   var order = shuffle(Array.from({length:TOTAL}, function(_,i){ return i; }));
-  P = {key:key, alpha:alpha, opened:0, order:order, errors:0, streak:0,
+  P = {key:key, mode:'alpha', alpha:alpha, opened:0, order:order, errors:0, streak:0,
        done:false, lastKind:null, q:null};
   window.__pzP = P;                 // отладочный доступ (проверка механики)
+  renderPuzzle();
+  nextQuestion();
+}
+function startHskPuzzle(lv){
+  lv = Math.max(1, Math.min(6, parseInt(lv, 10) || 1));
+  var order = shuffle(Array.from({length:TOTAL}, function(_,i){ return i; }));
+  P = {key:'hsk' + lv, mode:'hsk', lv:lv, used:{}, alpha:{name:'HSK ' + lv},
+       opened:0, order:order, errors:0, streak:0, done:false, lastKind:null, q:null};
+  window.__pzP = P;
   renderPuzzle();
   nextQuestion();
 }
@@ -245,6 +283,7 @@ function renderPuzzle(){
   html += '</div><div class="pz-side">' +
     '<div class="pz-prompt"></div>' +
     '<div class="pz-big"></div>' +
+    '<div class="pz-pin"></div>' +
     '<div class="pz-opts"></div>' +
     '<div class="pz-hint" aria-live="polite"></div>' +
     '</div></div>';
@@ -271,17 +310,33 @@ function paintBoard(){
 function nextQuestion(){
   if(!P || P.done) return;
   if(P.opened >= TOTAL){ finishPuzzle(); return; }
-  P.q = makeQuestion(P.alpha, P.lastKind);
+  P.q = (P.mode === 'hsk') ? makeHskQuestion() : makeQuestion(P.alpha, P.lastKind);
   P.lastKind = P.q.kind;
   var side = document.querySelector('#puzzleBoard .pz-side');
   if(!side) return;
   side.querySelector('.pz-prompt').textContent = P.q.prompt;
   var big = side.querySelector('.pz-big');
-  big.textContent = P.q.big;
-  big.className = 'pz-big' + (P.q.kind === 'read2' ? ' pz-glyph' : '');
+  var pin = side.querySelector('.pz-pin');
+  if(P.q.kind === 'hsk'){
+    if(P.q.audio){
+      big.innerHTML = '<button class="pz-speak" data-pz="speak" aria-label="прослушать">🔊</button>';
+      big.className = 'pz-big pz-audio';
+      (function(a){ setTimeout(function(){ A.speak(a, 'cn'); }, 200); })(P.q.audio);
+    }else{
+      big.textContent = P.q.big;
+      big.className = 'pz-big' + (String(P.q.big || '').length > 14 ? ' pz-sent' : '');
+    }
+    pin.textContent = P.q.pin || '';
+  }else{
+    big.textContent = P.q.big;
+    big.className = 'pz-big' + (P.q.kind === 'read2' ? ' pz-glyph' : '');
+    pin.textContent = '';
+  }
+  var long = false;
+  for(var j=0; j<P.q.opts.length; j++){ if(String(P.q.opts[j]).length > 15) long = true; }
   var oh = '';
   for(var i=0;i<P.q.opts.length;i++){
-    oh += '<button class="pz-opt" data-opt="' + i + '">' + esc(P.q.opts[i]) + '</button>';
+    oh += '<button class="pz-opt' + (long ? ' pz-opt-long' : '') + '" data-opt="' + i + '">' + esc(P.q.opts[i]) + '</button>';
   }
   side.querySelector('.pz-opts').innerHTML = oh;
   side.querySelector('.pz-hint').textContent = '';
@@ -307,8 +362,13 @@ function answerPuzzle(i, btn){
     btn.classList.add('pz-bad');
     (function(b){ setTimeout(function(){ b.classList.remove('pz-bad'); }, 400); })(btn);
     var hint = document.querySelector('#puzzleBoard .pz-hint');
-    if(P.streak >= 2 && hint && P.q.item){
-      hint.textContent = '💡 Подсказка: образ — «' + P.q.item.a + '»';
+    if(P.streak >= 2 && hint){
+      if(P.q.item){
+        hint.textContent = '💡 Подсказка: образ — «' + P.q.item.a + '»';
+      }else if(P.q.kind === 'hsk' && P.q.w){
+        var w = P.q.w;
+        hint.textContent = '💡 ' + w.h + (w.p ? ' (' + w.p + ')' : '') + ' — ' + w.r;
+      }
     }
   }
 }
@@ -343,15 +403,34 @@ function renderGamesMenu(){
   var st = loadState();
   var total = 0;
   Object.keys(ALPHABETS).forEach(function(k){ total += awards(st, k); });
+  var hskTotal = 0;
+  for(var lv=1; lv<=6; lv++) hskTotal += awards(st, 'hsk' + lv);
   var h = '<div class="gz-cards">' +
     '<button class="gz-card" data-gz="alphabet"><span class="gz-ico">🔤</span>' +
     '<b>Пазлы-алфавиты</b><small>японский · корейский — собери картинку</small>' +
     '<em>🎁 наград: ' + total + '</em></button>' +
-    '<button class="gz-card gz-soon"><span class="gz-ico">🧩</span>' +
-    '<b>Пазлы HSK</b><small>китайский · уровни 1–6 — скоро</small></button>' +
+    '<button class="gz-card" data-gz="hskpz"><span class="gz-ico">🧩</span>' +
+    '<b>Пазлы HSK</b><small>китайский · уровни 1–6 — собери картинку</small>' +
+    '<em>🎁 наград: ' + hskTotal + '</em></button>' +
     '<button class="gz-card gz-soon"><span class="gz-ico">🏃</span>' +
     '<b>Прыжки</b><small>прыгай к правильному ответу — скоро</small></button>' +
     '</div>';
+  el.innerHTML = h;
+}
+function renderHskPzMenu(){
+  var el = document.getElementById('hskpzBody');
+  if(!el) return;
+  var st = loadState();
+  var h = '<div class="gz-cards">';
+  for(var lv=1; lv<=6; lv++){
+    var n = 0;
+    try{ n = A.pools(lv).cum.length; }catch(e){}
+    h += '<button class="gz-card" data-hsklv="' + lv + '"><span class="gz-ico">🧩</span>' +
+      '<b>HSK ' + lv + '</b>' +
+      '<small>китайский · ~' + n + ' слов в пуле · задания как на экзамене</small>' +
+      '<em>🎁 наград: ' + awards(st, 'hsk' + lv) + ' / 6</em></button>';
+  }
+  h += '</div>';
   el.innerHTML = h;
 }
 function renderAlphabetMenu(){
@@ -381,7 +460,16 @@ document.addEventListener('click', function(e){
     if(v === 'alphabet'){
       renderAlphabetMenu();
       A.show('scr-alphabet');
+    }else if(v === 'hskpz'){
+      renderHskPzMenu();
+      A.show('scr-hskpz');
     }
+    return;
+  }
+  var hlv = t.closest('[data-hsklv]');
+  if(hlv){
+    startHskPuzzle(hlv.getAttribute('data-hsklv'));
+    A.show('scr-puzzle');
     return;
   }
   var al = t.closest('[data-alpha]');
@@ -395,9 +483,12 @@ document.addEventListener('click', function(e){
     var w = pz.getAttribute('data-pz');
     if(w === 'exit' || w === 'menu'){
       if(w === 'menu'){ renderGamesMenu(); A.show('scr-games'); }
+      else if(P && P.mode === 'hsk'){ renderHskPzMenu(); A.show('scr-hskpz'); }
       else { renderAlphabetMenu(); A.show('scr-alphabet'); }
     }else if(w === 'again'){
-      if(P) startPuzzle(P.key);
+      if(P){ if(P.mode === 'hsk') startHskPuzzle(P.lv); else startPuzzle(P.key); }
+    }else if(w === 'speak'){
+      if(P && P.q && P.q.audio) A.speak(P.q.audio, 'cn');
     }
     return;
   }
@@ -415,6 +506,7 @@ var origShow = A.show;
 A.show = function(id){
   if(id === 'scr-games') renderGamesMenu();
   if(id === 'scr-alphabet') renderAlphabetMenu();
+  if(id === 'scr-hskpz') renderHskPzMenu();
   return origShow.apply(this, arguments);
 };
 

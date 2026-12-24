@@ -890,8 +890,10 @@ document.addEventListener('mouseup', function(){
   }, 15);
 });
 
-// отладочный доступ (проверка пулов уровней)
+// отладочный доступ (проверка пулов уровней) + генератор для пазлов HSK
 A.pools = pools;
 A.wlv = wlv;
+A.makeQ = makeQ;
+A.exOf = exOf;
 
 })();
