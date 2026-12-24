@@ -8,6 +8,7 @@
 var A = window.HSKAPI;
 if(!A){ return; }
 var D = A.D;
+var esc = A.esc;
 
 /* ---------- конфигурация уровней (официальная структура HSK 3.0) ---------- */
 var CFG = {
@@ -60,6 +61,49 @@ function hskState(){
 function weakCount(){ var w = hskState().weak, k = 0; for(var n in w){ if(w[n]>0) k++; } return k; }
 
 /* ---------- утилиты ---------- */
+function wlv(w){
+  var n = parseInt(w.l, 10);            // "7-9" -> 7, мусор/нет -> 0 (в экзамен не берём)
+  return (n >= 1 && n <= 9) ? n : 0;
+}
+/* подсветка целевого слова синим внутри примера/задания */
+function shortRu(r){ return String(r||'').split(/[/(（;；]/)[0].replace(/\s+/g,' ').trim(); }
+function hl(raw, needle){
+  raw = String(raw||'');
+  if(!raw || !needle) return esc(raw);
+  var i = raw.indexOf(String(needle));
+  if(i < 0) return esc(raw);
+  return esc(raw.slice(0,i)) + '<b class="hsk-hl">' + esc(needle) + '</b>' + esc(raw.slice(i+String(needle).length));
+}
+function hlRu(raw, r){
+  raw = String(raw||'');
+  if(!raw) return esc(raw);
+  var low = raw.toLowerCase();
+  var parts = String(r||'').split(/[;/,（(]/)          // все варианты значения: «тело; здоровье»
+    .map(function(s){ return s.replace(/[\s)\]]+$/,'').trim(); })
+    .filter(function(s){ return s.length >= 2; });
+  if(!parts.length) return esc(raw);
+  parts.sort(function(a,b){ return b.length - a.length; });
+  for(var p=0; p<parts.length; p++){
+    var needle = parts[p].toLowerCase();
+    var i = low.indexOf(needle);
+    if(i >= 0){
+      return esc(raw.slice(0,i)) + '<b class="hsk-hl">' + esc(raw.slice(i, i+needle.length)) + '</b>' + esc(raw.slice(i+needle.length));
+    }
+  }
+  // падежи: префикс длинного варианта + до конца слова
+  for(var q=0; q<parts.length; q++){
+    var n = parts[q].toLowerCase();
+    for(var L = Math.min(n.length, 12); L >= 4; L--){
+      var j = low.indexOf(n.slice(0, L));
+      if(j >= 0){
+        var k = j;
+        while(k < raw.length && /[A-Za-zА-Яа-яЁё]/.test(raw.charAt(k))) k++;
+        if(k > j) return esc(raw.slice(0,j)) + '<b class="hsk-hl">' + esc(raw.slice(j,k)) + '</b>' + esc(raw.slice(k));
+      }
+    }
+  }
+  return esc(raw);
+}
 function exOf(w){
   var ls = String(w.e||'').split('\n');
   var pin = (ls[1]||'').trim().replace(/^-+\s*/, '').replace(/\s*-+$/, '');
@@ -72,8 +116,8 @@ function pools(lv){
   for(var ti=0; ti<D.topics.length; ti++){
     var ws = D.topics[ti].w;
     for(var i=0; i<ws.length; i++){
-      var w = ws[i], l = +w.l || 1;
-      if(l <= lv){ cum.push(w); if(l === lv) ex.push(w); }
+      var w = ws[i], l = wlv(w);
+      if(l && l <= lv){ cum.push(w); if(l === lv) ex.push(w); }
     }
   }
   return pools.cache[lv] = {cum:cum, ex: ex.length >= 10 ? ex : cum};
@@ -354,12 +398,12 @@ function renderQuestion(){
       ? 'Выберите перевод слова'
       : 'Выберите иероглифы к этому переводу') + '</div>';
     h += q.type === 'rt'
-      ? '<div class="hsk-hanzi" data-hwn="' + q.w.n + '">' + A.esc(q.shown) + '</div>'
+      ? '<div class="hsk-hanzi" data-hwn="' + q.w.n + '">' + hl(q.shown, q.w.h) + '</div>'
       : '<div class="hsk-prompt" style="text-align:center;font-size:24px;font-weight:900">' + A.esc(q.shown) + '</div>';
     h += optsHTML(q.opts);
   } else if(q.type === 'rs'){
     h += '<div class="hsk-prompt">Прочитайте предложение и выберите его значение</div>';
-    h += '<div class="hsk-sent" data-hwn="' + q.w.n + '">' + A.esc(q.shown) + '</div>';
+    h += '<div class="hsk-sent" data-hwn="' + q.w.n + '">' + hl(q.shown, q.w.h) + '</div>';
     if(q.pin) h += '<div class="hsk-pin">' + A.esc(q.pin) + '</div>';
     h += optsHTML(q.opts);
   } else if(q.type === 'rf'){
@@ -395,7 +439,14 @@ function renderQuestion(){
   }
   if(q.type === 'wo'){ renderChips(); }
   if(q.audio){
-    setTimeout(function(){ if(T && !q.done) A.speak(q.audio, 'cn'); }, 300);
+    T.autoGen = (T.autoGen || 0) + 1;
+    var myGen = T.autoGen;
+    setTimeout(function(){
+      if(T && T.autoGen === myGen && !q.done && !q.manualSpoke &&
+         document.getElementById('scr-hsktest').classList.contains('active')){
+        A.speak(q.audio, 'cn');
+      }
+    }, 300);
   }
 }
 
@@ -623,7 +674,7 @@ function startTrain(){
   renderQuestion();
 }
 function rebuildForWord(q, type, w){
-  var ex = exOf(w), lv = +w.l || 6;
+  var ex = exOf(w), lv = wlv(w) || 6;
   q.type = type; q.w = w; q.done = false; q.ok = false; q.your = null;
   delete q.opts; delete q.shown; delete q.audio; delete q.answer; delete q.pool; delete q.builtPos;
   if(type === 'lw' || type === 'ls'){
@@ -678,18 +729,18 @@ function openPanel(w, an){
   h += '<div class="pw-speak"><button class="btn-mini" data-hsk="pspeak">🔊 Произнести</button></div>';
   if(ex.zh){
     h += '<div class="pw-sec"><h5>Пример и употребление</h5><div class="pw-ex">' +
-      '<div class="zh" data-hsk="pex" title="прослушать">' + A.esc(ex.zh) + '</div>' +
-      (ex.pin ? '<div class="pin">' + A.esc(ex.pin) + '</div>' : '') +
-      (ex.ru ? '<div class="ru">' + A.esc(ex.ru) + '</div>' : '') + '</div></div>';
+      '<div class="zh" data-hsk="pex" title="прослушать">' + hl(ex.zh, w.h) + '</div>' +
+      (ex.pin ? '<div class="pin">' + hl(ex.pin, w.p) + '</div>' : '') +
+      (ex.ru ? '<div class="ru">' + hlRu(ex.ru, w.r) + '</div>' : '') + '</div></div>';
   }
   var ww = window.INWORDS_WW && window.INWORDS_WW[w.n];
   if(ww && ww.sents && ww.sents.length){
     h += '<div class="pw-sec"><h5>Ещё примеры</h5>';
     for(var i = 0; i < Math.min(3, ww.sents.length); i++){
       var s = ww.sents[i];
-      h += '<div class="pw-ex" style="margin-bottom:6px"><div class="zh">' + A.esc(s.zh) + '</div>' +
-        (s.pin ? '<div class="pin">' + A.esc(s.pin) + '</div>' : '') +
-        (s.ru ? '<div class="ru">' + A.esc(s.ru) + '</div>' : '') + '</div>';
+      h += '<div class="pw-ex" style="margin-bottom:6px"><div class="zh">' + hl(s.zh, w.h) + '</div>' +
+        (s.pin ? '<div class="pin">' + hl(s.pin, w.p) + '</div>' : '') +
+        (s.ru ? '<div class="ru">' + hlRu(s.ru, w.r) + '</div>' : '') + '</div>';
     }
     h += '</div>';
   }
@@ -768,7 +819,7 @@ document.addEventListener('click', function(e){
     case 'opt': answerMC(+b.getAttribute('data-i')); break;
     case 'replay':
       var q0 = T && T.secs[T.si] && T.secs[T.si].qs[T.qi];
-      if(q0 && q0.audio) A.speak(q0.audio, 'cn');
+      if(q0 && q0.audio){ q0.manualSpoke = true; A.speak(q0.audio, 'cn'); }
       break;
     case 'wt-check': checkWT(); break;
     case 'wo-check': checkWO(); break;
@@ -838,5 +889,9 @@ document.addEventListener('mouseup', function(){
     if(w) openPanel(w, null);
   }, 15);
 });
+
+// отладочный доступ (проверка пулов уровней)
+A.pools = pools;
+A.wlv = wlv;
 
 })();

@@ -1,13 +1,16 @@
-# Деплой InWords → 104.156.149.194
+# Деплой InWords → два сервера
 
 ## Доступ
 ```powershell
-ssh -i "$env:USERPROFILE\.ssh\id_ed25519" -o IdentitiesOnly=yes inwords@104.156.149.194 "..."
+ssh -i "$env:USERPROFILE\.ssh\id_ed25519" -o IdentitiesOnly=yes inwords@104.156.149.194 "..."   # origin
+ssh -i "$env:USERPROFILE\.ssh\id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new inwords@95.182.122.127 "..."   # фронт
 ```
 - Ключ: `C:\Users\NIGGOR\.ssh\id_ed25519` (IdentitiesOnly=yes)
-- Отпечаток сервера (сверен): `SHA256:BfrwraDP7vi4RNj9n5UgM2xjwrTN31YoeQc80mRR/9g`
-- Архитектура сервера: `x86_64`, podman 5.7.1, rootless, linger включён
-- Исходники: `/home/inwords/backend/` (Containerfile, server.py, www/); артефакты: `/home/inwords/artifacts/`
+- Отпечаток origin (сверен): `SHA256:BfrwraDP7vi4RNj9n5UgM2xjwrTN31YoeQc80mRR/9g`
+- Архитектура: `x86_64`, podman rootless, linger включён
+- **origin 104.156.149.194** — юнит quadlet: `~/.config/containers/systemd/inwords-backend.container`
+- **фронт 95.182.122.127** — реальный путь домена inwords.pawgram.art (nginx → свой локальный 127.0.0.1:18828);
+  юнит: `~/.config/systemd/user/inwords-backend.service` с `ExecStart=podman run ... localhost/inwords-backend:vN` (НЕ .container)
 
 ## Сборка и передача образа
 Локального podman-движка нет (только Podman Desktop GUI, без WSL2) — образ собирается как docker-archive
@@ -26,30 +29,39 @@ scp inwords-backend-v1.tar inwords@104.156.149.194:artifacts/
 # на сервере:
 podman load -i ~/artifacts/inwords-backend-v1.tar
 ```
-Новый тег на каждый релиз (сейчас `v5`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
+Новый тег на каждый релиз (сейчас `v6`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
+Перед сборкой — скопировать свежие файлы:
+`inwords\index.html`, `inwords\hsk.js` → `<deploy>\www\`, `server.py` (правится в `<deploy>\`, копия в `inwords\` для git).
 
 ## Переключение юнита (ОБЯЗАТЕЛЬНО!)
-`/home/inwords/.config/containers/systemd/inwords-backend.container`:
-- **текущее `Image=`**: `localhost/inwords-backend:v5` (релиз 15.12.2026)
-- **прежнее значение `Image=`**: `localhost/inwords-backend:v4` (для отката; дальше `v3`, `v2`, `v1` и `localhost/inwords-demo:v1`)
+**origin** — `/home/inwords/.config/containers/systemd/inwords-backend.container`:
+- **текущее `Image=`**: `localhost/inwords-backend:v6` (релиз 24.12.2026)
+- **прежнее значение `Image=`**: `localhost/inwords-backend:v5` (для отката; дальше `v4`…`v1`)
 - `PublishPort=127.0.0.1:18828:8080` — сохранить
 ```bash
-sed -i 's|Image=localhost/inwords-backend:v1|Image=localhost/inwords-backend:v2|' \
+sed -i 's|Image=localhost/inwords-backend:v5|Image=localhost/inwords-backend:v6|' \
   ~/.config/containers/systemd/inwords-backend.container
 systemctl --user daemon-reload
 systemctl --user restart inwords-backend.service
 systemctl --user status inwords-backend.service --no-pager
 ```
-
-## Проверки (обязательны все)
+**фронт** — `~/.config/systemd/user/inwords-backend.service` (ExecStart c podman run, тег в команде):
 ```bash
-podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v5, Up
+sed -i 's|localhost/inwords-backend:v5|localhost/inwords-backend:v6|' ~/.config/systemd/user/inwords-backend.service
+systemctl --user daemon-reload && systemctl --user restart inwords-backend.service
+```
+
+## Проверки (обязательны все, на обоих серверах)
+```bash
+podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v6, Up
 curl -fsS http://127.0.0.1:18828/api/health         # {"status":"ok"}
-curl -fsS https://inwords.pawgram.art/api/health    # {"status":"ok"}
-curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|logo\.png'
+curl -fsS https://inwords.pawgram.art/api/health    # {"status":"ok"} (фронт)
+curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|hskbtn'
+curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-CN | head -c 4   # mp3-заголовок
 ```
 Важно: `/api/health` отвечает 200 и у демо — главная страница **обязана** содержать
-`<title>InWords` и `logo.png`, иначе это не наш образ.
+`<title>InWords`, `hskbtn` и `logo.png`, иначе это не наш образ.
+Признак кода с фиксами: в index.html есть `.hsk-hl` и `speakRemote`, в hsk.js — `function wlv`.
 
 ## Откат
 Вернуть предыдущий тег (`localhost/inwords-backend:v2`, ещё раньше `v1` и `localhost/inwords-demo:v1`),
@@ -57,7 +69,8 @@ curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|logo\.png'
 При ошибке: `journalctl --user -u inwords-backend.service -n 50 --no-pager`.
 
 ## Стек приложения
-- `server.py`: статика `www/` + `/api/health`, слушает `0.0.0.0:8080`, пользователь `65534:65534`
+- `server.py`: статика `www/` + `/api/health` + `/api/tts?text=..&lang=..` (прокси Google TTS → mp3), слушает `0.0.0.0:8080`, пользователь `65534:65534`
+- Локальная разработка: `serve.ps1` (localhost:8765, та же логика `/api/tts`)
 - Nginx проксирует домен на `127.0.0.1:18828` с сохранением пути
 - Прогресс в браузере: localStorage `inwords-v1`
 
@@ -77,3 +90,11 @@ curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|logo\.png'
   (каждая группа 20–35 слов; разбиты 50 крупных групп по смыслу, мелкие
   оставлены как есть), в data.js 1884418 байт (признак — 229 тем,
   например «水果 - Shuǐguǒ - Фрукты» отдельно от овощей), index.html 104800 байт.
+- 23.12.2026: релиз `inwords-backend:v6` — пробный тест HSK 3.0 (L1–L6 в формате
+  экзамена, панель разбора по клику/выделению мышкой, тренировка слабых слов),
+  hsk.js в образе (признак — кнопка `hskbtn` «🎯 Пробный тест HSK», index.html 115609 байт).
+- 24.12.2026: `v6` пересобран с фиксами: (1) слова «7-9» уровня больше не попадают
+  в L1 (`wlv()`), (2) в примере панели синим подсвечивается только целевое слово
+  (`.hsk-hl`), весь перевод больше не огромный синий, (3) озвучка языков без
+  системного голоса через `/api/tts` (Google TTS прокси, same-origin без ORB)
+  с откатом на локальный голос; index.html 118026 байт, hsk.js 35889 байт.

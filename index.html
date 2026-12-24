@@ -383,6 +383,8 @@
   .hsk-panel .pw-ex{background:#f7f7f7; border-radius:10px; padding:10px 12px; font-size:15px; line-height:1.6}
   .hsk-panel .pw-ex .zh{font-size:19px; font-weight:900; font-family:'Microsoft YaHei',sans-serif; cursor:pointer}
   .hsk-panel .pw-ex .pin{color:#777; font-size:13px}
+  .hsk-panel .pw-ex .ru{font-size:15px; font-weight:700; color:#333; margin-top:2px}  /* глобальный .ru{40px;синий} сюда не лезет */
+  .hsk-hl{color:#1565C0; font-weight:900}   /* целевое слово — синим */
   .hsk-panel .pw-an{background:#fff3f4; border:2px solid var(--cn); border-radius:12px; padding:11px 12px;
     font-size:14px; line-height:1.65; margin-bottom:12px; font-weight:700}
   .hsk-panel .pw-an b{color:var(--cn)}
@@ -757,12 +759,59 @@ function findVoice(lang){
   }
   return exact||pref||named||null;
 }
-var speakGen=0, speakTimer=null;
+var speakGen=0, speakTimer=null, remoteA=null;
+function stopRemote(){
+  var a=remoteA; remoteA=null;               // сначала отвязываем, чтобы обработчики молчали
+  try{ if(a){ a.pause(); a.src=''; } }catch(e){}
+}
+/* есть ли системный голос для языка (на машине часто только ru — тогда китайский «обрывается») */
+function hasVoice(lang){
+  var pref=((LANGS[lang] && LANGS[lang].tts)||'').toLowerCase();
+  if(!pref) return true;
+  var base=pref.split('-')[0];
+  for(var i=0;i<voices.length;i++){
+    var vl=String(voices[i].lang||'').toLowerCase().replace('_','-');
+    if(vl===pref || vl.split('-')[0]===base) return true;
+  }
+  return false;
+}
+/* запасная озвучка: сначала свой прокси /api/tts (same-origin, без ORB),
+   затем Google напрямую, затем локальный голос */
+function speakRemote(text, lang, gen, goLocal){
+  var tl=(LANGS[lang] && LANGS[lang].tts)||'ru-RU';
+  stopRemote();
+  var q=String(text).slice(0,400);
+  var urls=[
+    '/api/tts?text='+encodeURIComponent(q)+'&lang='+encodeURIComponent(tl),
+    'https://translate.google.com/translate_tts?ie=UTF-8&q='+encodeURIComponent(q)+
+      '&tl='+encodeURIComponent(tl)+'&client=tw-ob'
+  ];
+  var attempt=0;
+  function tryNext(){
+    if(gen!==speakGen) return;
+    if(attempt>=urls.length){ goLocal(9); return; }   // ничего не вышло — локально, один раз
+    var url=urls[attempt++];
+    var a=new Audio(url);
+    remoteA=a;
+    function fail(){
+      if(gen!==speakGen || remoteA!==a) return;
+      remoteA=null;
+      tryNext();
+    }
+    a.addEventListener('error', fail);
+    a.addEventListener('ended', function(){ if(remoteA===a) remoteA=null; });
+    var p=a.play();
+    if(p && p.catch) p.catch(fail);
+  }
+  tryNext();
+}
 function speak(text, lang){
-  if(!window.speechSynthesis || !text) return;
+  if(!text) return;
   var ss=window.speechSynthesis;
-  try{ ss.cancel(); }catch(e){}            // гасим предыдущую реплику
-  var gen=++speakGen;                      // счётчик: выигрывает последний вызов
+  if(!ss && !window.Audio) return;
+  if(ss){ try{ ss.cancel(); }catch(e){} }    // гасим предыдущую реплику
+  stopRemote();
+  var gen=++speakGen;                        // счётчик: выигрывает последний вызов
   if(speakTimer){ clearTimeout(speakTimer); speakTimer=null; }
   function mk(retry){
     var u=new SpeechSynthesisUtterance(String(text));
@@ -776,6 +825,11 @@ function speak(text, lang){
     if(gen!==speakGen) return;             // вызов устарел
     if(!voices.length && retry<5){         // голоса ещё не загружены — ждём их
       speakTimer=setTimeout(function(){ if(gen===speakGen) go(retry+1); }, 300);
+      return;
+    }
+    if(retry===0 && !ss){ speakRemote(text, lang, gen, go); return; }
+    if(retry===0 && !hasVoice(lang)){      // голоса языка нет — не даём русскому «съесть» текст
+      speakRemote(text, lang, gen, go);
       return;
     }
     var u=mk(retry), started=false;
