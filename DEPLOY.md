@@ -62,6 +62,8 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
 Важно: `/api/health` отвечает 200 и у демо — главная страница **обязана** содержать
 `<title>InWords`, `hskbtn` и `logo.png`, иначе это не наш образ.
 Признак кода с фиксами: в index.html есть `.hsk-hl` и `speakRemote`, в hsk.js — `function wlv`.
+Проверка TTS: `curl -fsS 'http://127.0.0.1:18828/api/tts?text=%E5%85%B3%E4%B8%8A&lang=zh-CN' | head -c 4 | od -c`
+→ байты вида `377 363 204 304` (mp3 frame, а не HTML).
 
 ## Откат
 Вернуть предыдущий тег (`localhost/inwords-backend:v2`, ещё раньше `v1` и `localhost/inwords-demo:v1`),
@@ -97,4 +99,5 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
   в L1 (`wlv()`), (2) в примере панели синим подсвечивается только целевое слово
   (`.hsk-hl`), весь перевод больше не огромный синий, (3) озвучка языков без
   системного голоса через `/api/tts` (Google TTS прокси, same-origin без ORB)
-  с откатом на локальный голос; index.html 118026 байт, hsk.js 35889 байт.
+  с откатом на локальный голос; index.html 118026 байт, hsk.js 36403 байт;
+  задеплоено на оба сервера, проверки пройдены.
