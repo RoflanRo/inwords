@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>InWords — карточки для запоминания слов</title>
+<link rel="icon" href="logo.png">
 <style>
   :root{
     --cn:#E4002B; --cn-ink:#FFE100;
@@ -26,7 +27,7 @@
 
   /* ---------- menu ---------- */
   .logo{font-size:46px; font-weight:900; text-align:center; margin:26px 0 2px; letter-spacing:-1px}
-.logo img{height:46px; width:auto; display:inline-block}
+.logo img{max-width:100%; height:auto; max-height:46px; display:inline-block}
   .logo span{color:var(--cn)}
   .tag{text-align:center; color:#777; margin:0 0 30px; font-size:15px}
   .langs{display:flex; flex-direction:column; gap:16px; margin-bottom:26px}
@@ -38,8 +39,13 @@
   }
   .lbtn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
   .lbtn img{width:56px; height:38px; object-fit:cover; border:2px solid var(--ink); border-radius:5px; flex:none}
-  .lbtn .lname{flex:1}
+  .lbtn .lname{flex:1; min-width:0}
   .lbtn .lprog{font-size:15px; font-weight:700; color:#666; white-space:nowrap}
+  @media (max-width:420px){
+    .lbtn{padding:12px 12px; gap:10px; font-size:24px}
+    .lbtn img{width:44px; height:30px}
+    .lbtn .lprog{font-size:13px}
+  }
   .lbtn.cn{background:var(--cn)} .lbtn.cn .lname{color:var(--cn-ink); text-shadow:2px 2px 0 #7a0016}
   .lbtn.cn .lprog{color:#ffd7dd}
   .lbtn.ja .lname{color:var(--ja)}
@@ -533,7 +539,7 @@
   .mg-mitem.zh{font-size:24px; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-weight:900}
   .mg-mitem.ru{font-size:14px}
   .mg-mitem.sel{background:#E3F2FD; border-color:#1565C0; box-shadow:3px 3px 0 #1565C0}
-  .mg-mitem.ok{background:#C8E6C9; border-color:#2E7D32; box-shadow:3px 3px 0 #2E7D32; opacity:.55; cursor:default}
+  .mg-mitem.ok{background:#C8E6C9; border-color:#2E7D32; box-shadow:3px 3px 0 #2E7D32; opacity:1; cursor:default}
   .mg-mitem.bad{background:#FFCDD2; border-color:#C62828; animation:pszake .3s}
   .mg-mitem:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink)}
   /* одень героя */
@@ -544,51 +550,60 @@
   .dr-langs button.on{background:#EDE7F6; border-color:#7C4DFF; box-shadow:2px 2px 0 #7C4DFF}
   .dr-bar{height:12px; border:2px solid var(--ink); border-radius:8px; background:#eee; overflow:hidden; margin-bottom:12px}
   .dr-bar i{display:block; height:100%; width:0; background:linear-gradient(90deg,#00CC66,#7C4DFF); transition:width .3s}
-  .dr-stage{display:flex; gap:8px; align-items:stretch; justify-content:center; margin-bottom:12px}
-  .dr-col{display:flex; flex-direction:column; gap:8px; flex:1 1 0; min-width:0}
-  .dr-hero{flex:0 0 110px; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:4px; background:#FFF8E1; border:3px solid var(--ink); border-radius:16px;
-    box-shadow:3px 3px 0 var(--ink); padding:8px 4px; text-align:center}
-  .dr-hero-emoji{font-size:52px; line-height:1}
-  .dr-hero-txt{font-weight:900; font-size:16px}
-  .dr-hero-sub{font-size:11px; font-weight:700; color:#777; line-height:1.2}
-  .dr-slot{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
-    min-height:76px; padding:6px 4px; background:#fff; border:3px dashed #B0BEC5; border-radius:12px;
+  .dr-stage{display:flex; flex-direction:column; gap:10px; margin-bottom:12px}
+  .dr-hero{display:flex; align-items:center; gap:12px; background:#FFF8E1; border:3px solid var(--ink);
+    border-radius:16px; box-shadow:3px 3px 0 var(--ink); padding:8px 14px; text-align:left}
+  .dr-hero-emoji{font-size:54px; line-height:1}
+  .dr-hero-info{min-width:0}
+  .dr-hero-txt{font-weight:900; font-size:24px; line-height:1.1}
+  .dr-hero-sub{font-size:14px; font-weight:800; color:#7a6531; line-height:1.25}
+  .dr-slots{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+  .dr-slot{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    min-height:108px; padding:8px 6px; background:#fff; border:3px dashed #B0BEC5; border-radius:14px;
     cursor:pointer; transition:.1s; overflow-wrap:anywhere; font-family:inherit}
-  .dr-slot-emoji{font-size:21px; line-height:1.1}
-  .dr-slot-cue{font-size:11.5px; font-weight:700; color:#666; line-height:1.2}
-  .dr-slot-q{font-size:13px; font-weight:900; color:#B0BEC5}
+  .dr-slot-emoji{font-size:28px; line-height:1.05}
+  .dr-slot-cue{font-size:14.5px; font-weight:800; color:#555; line-height:1.2}
+  .dr-slot-q{font-size:16px; font-weight:900; color:#B0BEC5}
   .dr-slot.dr-cloth{border-color:#90CAF9; background:#F5FAFF}
   .dr-slot.dr-acc{border-color:#CE93D8; background:#FCF7FF}
   .dr-slot.dr-filled{border:3px solid #2E7D32; background:#E8F5E9; box-shadow:2px 2px 0 #2E7D32; cursor:default}
   .dr-slot.dr-selslot{border-color:#7C4DFF; background:#F3E5F5; box-shadow:0 0 0 3px #D1C4E9}
   .dr-slot.dr-bad{animation:pszake .35s; background:#FFCDD2; border-color:#C62828}
-  .dr-slot-word{font-size:16px; font-weight:900; line-height:1.1; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; word-break:break-word}
-  .dr-slot-rom{font-size:10.5px; font-weight:700; color:#7C4DFF; line-height:1.1}
-  .dr-pool-head{font-size:13px; font-weight:700; color:#555; margin:4px 0 6px}
-  .dr-toast{font-size:13.5px; font-weight:800; border-radius:10px; opacity:0; max-height:0; overflow:hidden;
+  .dr-slot-word{font-size:30px; font-weight:900; line-height:1.1; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; word-break:break-word}
+  .dr-slot-rom{font-size:15px; font-weight:800; color:#7C4DFF; line-height:1.15}
+  .dr-slot-ru{font-size:15px; font-weight:800; color:#333; line-height:1.15}
+  .dr-pool-head{font-size:14px; font-weight:800; color:#555; margin:4px 0 6px}
+  .dr-toast{font-size:14.5px; font-weight:800; border-radius:10px; opacity:0; max-height:0; overflow:hidden;
     padding:0 10px; transition:.15s; margin-bottom:0}
-  .dr-toast.show{opacity:1; max-height:80px; padding:7px 10px; margin-bottom:8px; background:#FFEBEE; color:#B71C1C; border:2px solid #EF9A9A}
+  .dr-toast.show{opacity:1; max-height:80px; padding:8px 10px; margin-bottom:8px; background:#FFEBEE; color:#B71C1C; border:2px solid #EF9A9A}
   .dr-toast.show.ok{background:#E8F5E9; color:#1B5E20; border-color:#A5D6A7}
-  .dr-pool{display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:7px;
-    max-height:290px; overflow-y:auto; padding:4px}
-  .dr-word{display:flex; flex-direction:column; align-items:center; gap:1px; padding:7px 4px; background:#fff;
-    border:2px solid var(--ink); border-radius:11px; box-shadow:2px 2px 0 var(--ink); cursor:grab;
+  .dr-pool{display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:8px;
+    max-height:360px; overflow-y:auto; padding:4px}
+  .dr-word{display:flex; flex-direction:column; align-items:center; gap:2px; padding:9px 6px; background:#fff;
+    border:2px solid var(--ink); border-radius:12px; box-shadow:2px 2px 0 var(--ink); cursor:grab;
     text-align:center; min-width:0; font-family:inherit}
   .dr-word:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
   .dr-word.dr-sel{background:#EDE7F6; border-color:#7C4DFF; box-shadow:2px 2px 0 #7C4DFF}
-  .dr-word-emoji{font-size:19px; line-height:1}
-  .dr-word-main{font-size:16px; font-weight:900; line-height:1.15; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; word-break:break-word}
-  .dr-word-rom{font-size:10.5px; color:#7C4DFF; font-weight:700}
-  .dr-word-ru{font-size:11px; color:#666; font-weight:700}
-  @media (max-width:520px){
-    .dr-hero{flex-basis:76px}
-    .dr-hero-emoji{font-size:36px}
-    .dr-hero-sub{display:none}
-    .dr-slot{min-height:66px}
-    .dr-slot-cue{font-size:10.5px}
-    .dr-slot-word{font-size:14px}
-    .dr-pool{grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); max-height:240px}
+  .dr-word-emoji{font-size:24px; line-height:1}
+  .dr-word-main{font-size:28px; font-weight:900; line-height:1.15; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; word-break:break-word}
+  .dr-word-rom{font-size:14px; color:#7C4DFF; font-weight:800; line-height:1.2}
+  .dr-word-ru{font-size:15px; color:#333; font-weight:800; line-height:1.2}
+  @media (min-width:620px){
+    .dr-slots{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @media (max-width:380px){
+    .dr-hero{padding:6px 10px; gap:10px}
+    .dr-hero-emoji{font-size:42px}
+    .dr-hero-txt{font-size:20px}
+    .dr-hero-sub{font-size:12.5px}
+    .dr-slot{min-height:98px; padding:6px 4px}
+    .dr-slot-emoji{font-size:24px}
+    .dr-slot-cue{font-size:13px}
+    .dr-slot-word{font-size:26px}
+    .dr-slot-rom, .dr-slot-ru{font-size:13.5px}
+    .dr-pool{grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:6px; max-height:320px}
+    .dr-word-main{font-size:25px}
+    .dr-word-rom, .dr-word-ru{font-size:13px}
   }
   /* маджонг-слова */
   .mah-goals{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px}
@@ -616,6 +631,63 @@
   .mah-combo{font-weight:900; color:#E65100; font-size:15px}
   .mah-toast{min-height:22px; text-align:center; font-weight:800; color:#1B5E20; font-size:14px; margin-top:8px; opacity:0; transition:.15s}
   .mah-toast.show{opacity:1}
+  /* лунки тем */
+  #scr-holes{max-width:700px; margin:0 auto; width:100%}
+  .th-board{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);
+    grid-template-areas:"left pile right"; gap:8px; align-items:start}
+  #thLeft{grid-area:left} #thPile{grid-area:pile} #thRight{grid-area:right}
+  .th-side{display:flex; flex-direction:column; gap:8px; min-width:0}
+  .th-hole{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    padding:8px 5px; border-radius:14px; border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink);
+    cursor:pointer; font-family:inherit; min-height:82px; text-align:center; transition:transform .08s; min-width:0}
+  .th-hole:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink)}
+  .th-hole-emoji{font-size:27px; line-height:1.05}
+  .th-hole-name{font-size:14.5px; font-weight:900; line-height:1.15}
+  .th-hole-cnt{font-size:13px; font-weight:900; opacity:.85}
+  .th-hole-words{display:flex; flex-wrap:wrap; gap:2px; justify-content:center; font-size:15px; font-weight:900}
+  .th-in{background:rgba(255,255,255,.78); border-radius:6px; padding:0 4px; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif}
+  .th-c0{background:#C8E6C9; border-color:#2E7D32; color:#1B5E20}
+  .th-c1{background:#FFCDD2; border-color:#C62828; color:#8E0000}
+  .th-c2{background:#BBDEFB; border-color:#1565C0; color:#0D47A1}
+  .th-c3{background:#F8BBD0; border-color:#AD1457; color:#880E4F}
+  .th-c4{background:#E1BEE7; border-color:#6A1B9A; color:#4A148C}
+  .th-c5{background:#FFF59D; border-color:#F9A825; color:#5D4300}
+  .th-hole.th-selhole{outline:4px solid #111; outline-offset:1px}
+  .th-hole.th-done{opacity:.72; cursor:default; filter:saturate(.8)}
+  .th-hole.th-bad{animation:pszake .35s}
+  .th-pile{display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); align-content:start; gap:7px;
+    background:#fff; border:3px solid var(--ink); border-radius:14px; box-shadow:4px 4px 0 var(--ink);
+    padding:8px; min-height:160px}
+  .th-word{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:7px 4px;
+    background:#fff; border:2px solid var(--ink); border-radius:11px; box-shadow:2px 2px 0 var(--ink);
+    cursor:grab; text-align:center; font-family:inherit; min-width:0; transition:transform .08s; overflow-wrap:anywhere}
+  .th-word:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .th-word.th-sel{background:#FFF9C4; border-color:#F9A825; box-shadow:2px 2px 0 #F9A825}
+  .th-word-main{font-size:27px; font-weight:900; line-height:1.1; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif}
+  .th-word-rom{font-size:14px; font-weight:800; color:#7C4DFF; line-height:1.2}
+  .th-word-ru{font-size:14.5px; font-weight:800; color:#333; line-height:1.2}
+  .th-empty{grid-column:1 / -1; text-align:center; font-weight:900; color:#2E7D32; padding:24px 4px; font-size:16px}
+  .th-sel{font-size:14.5px; font-weight:700; color:#444; background:#F5F5F5; border:2px dashed #B0BEC5;
+    border-radius:10px; padding:8px 10px; margin-top:10px; min-height:20px; line-height:1.4}
+  .th-toast{min-height:24px; text-align:center; font-weight:900; font-size:14.5px; margin-top:6px; opacity:0;
+    transition:.15s; line-height:1.35}
+  .th-toast.show{opacity:1}
+  .th-toast.ok{color:#1B5E20}
+  .th-toast.bad{color:#B71C1C}
+  @media (max-width:520px){
+    .th-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"left right" "pile pile"; gap:6px}
+    .th-side{gap:6px}
+    .th-hole{min-height:64px; padding:5px 4px; border-width:2px; box-shadow:2px 2px 0 var(--ink); border-radius:12px}
+    .th-hole-emoji{font-size:21px}
+    .th-hole-name{font-size:13px}
+    .th-hole-cnt{font-size:11.5px}
+    .th-pile{grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); padding:6px; gap:6px}
+    .th-word{padding:6px 4px}
+    .th-word-main{font-size:25px}
+    .th-word-rom{font-size:13px}
+    .th-word-ru{font-size:13.5px}
+    .th-sel{font-size:13.5px; padding:7px 9px}
+  }
 </style>
 </head>
 <body>
@@ -626,7 +698,7 @@
   <p class="tag">карточки для запоминания слов</p>
   <div class="langs" id="langList"></div>
   <button class="hskbtn" data-go="scr-hsk">🎯 Пробный тест HSK 3.0<small>уровни 1–6 · 听力 · 阅读 · 书写 — как на настоящем экзамене</small></button>
-  <button class="hskbtn gamesbtn" data-go="scr-games">🎮 Игровой зал<small>пазлы-алфавиты и HSK · прыжки · змейка · сопоставление · одень героя · маджонг-слова</small></button>
+  <button class="hskbtn gamesbtn" data-go="scr-games">🎮 Игровой зал<small>пазлы-алфавиты и HSK · прыжки · змейка · сопоставление · одень героя · маджонг-слова · лунки тем</small></button>
   <div class="menu-links">
     <button data-go="scr-stats">📊 Статистика</button>
     <button data-go="scr-settings">⚙ Настройки</button>
@@ -789,6 +861,7 @@
 <section class="screen" id="scr-match"><div id="matchBody"></div></section>
 <section class="screen" id="scr-dress"><div id="dressBody"></div></section>
 <section class="screen" id="scr-mah"><div id="mahBody"></div></section>
+<section class="screen" id="scr-holes"><div id="holesBody"></div></section>
 
 <script src="data.js"></script>
 <script src="wordwork.js"></script>
@@ -1026,12 +1099,9 @@ function findVoice(lang){
   }
   return exact||pref||named||null;
 }
-var speakGen=0, speakTimer=null, remoteA=null;
-function stopRemote(){
-  var a=remoteA; remoteA=null;               // сначала отвязываем, чтобы обработчики молчали
-  try{ if(a){ a.pause(); a.src=''; } }catch(e){}
-}
-/* есть ли системный голос для языка (на машине часто только ru — тогда китайский «обрывается») */
+var speakGen=0, speakTimer=null, remoteA=null, playSess=0, speakBusy=false, speakQueue=[];
+var ttsPlayerEl=null, ttsCache={}, ttsCacheN=0, unlockPend=false, audioUnlocked=false, silentUrl='';
+/* есть ли системный голос для языка (запасной вариант, если серверная озвучка недоступна) */
 function hasVoice(lang){
   var pref=((LANGS[lang] && LANGS[lang].tts)||'').toLowerCase();
   if(!pref) return true;
@@ -1042,79 +1112,197 @@ function hasVoice(lang){
   }
   return false;
 }
-/* запасная озвучка: сначала свой прокси /api/tts (same-origin, без ORB),
-   затем Google напрямую, затем локальный голос */
-function speakRemote(text, lang, gen, goLocal){
-  var tl=(LANGS[lang] && LANGS[lang].tts)||'ru-RU';
-  stopRemote();
-  var q=String(text).slice(0,400);
-  var urls=[
-    '/api/tts?text='+encodeURIComponent(q)+'&lang='+encodeURIComponent(tl),
-    'https://translate.google.com/translate_tts?ie=UTF-8&q='+encodeURIComponent(q)+
-      '&tl='+encodeURIComponent(tl)+'&client=tw-ob'
-  ];
-  var attempt=0;
-  function tryNext(){
-    if(gen!==speakGen) return;
-    if(attempt>=urls.length){ goLocal(9); return; }   // ничего не вышло — локально, один раз
-    var url=urls[attempt++];
-    var a=new Audio(url);
-    remoteA=a;
-    function fail(){
-      if(gen!==speakGen || remoteA!==a) return;
-      remoteA=null;
-      tryNext();
+/* ---------- озвучка: серверный mp3 (/api/tts) кусками, с кэшем и очередью ----------
+   Раньше длинный текст уходил одним запросом: Google TTS режет >200 символов (502),
+   а speechSynthesis в Chrome обрывает реплики (~15 с) и «проглатывает» speak() после cancel().
+   Теперь текст режется на фразы, mp3 качается через fetch в blob-кэш и играет по очереди
+   на одном Audio-элементе (разблокирован первым жестом); системный голос — только запасной. */
+function ttsSplit(text){
+  var LIMIT=140;
+  var s=String(text==null?'':text).replace(/\s+/g,' ').trim();
+  if(!s) return [];
+  if(s.length<=LIMIT) return [s];
+  var parts=[], cur='', re=/[^。！？!?；;\n]+[。！？!?；;\n]*/g, m, piece, i, k;
+  while((m=re.exec(s))){
+    piece=m[0];
+    if(cur && cur.length+piece.length>LIMIT){ parts.push(cur); cur=''; }
+    while(piece.length>LIMIT){
+      var seg=piece.slice(0,LIMIT), cut=0, chs='，,、：: ';
+      for(i=0;i<chs.length;i++){ k=seg.lastIndexOf(chs.charAt(i)); if(k+1>cut) cut=k+1; }
+      if(cut<LIMIT*0.4) cut=LIMIT;
+      var head=piece.slice(0,cut).trim();
+      if(head) parts.push(head);
+      piece=piece.slice(cut).trim();
     }
-    a.addEventListener('error', fail);
-    a.addEventListener('ended', function(){ if(remoteA===a) remoteA=null; });
-    var p=a.play();
-    if(p && p.catch) p.catch(fail);
+    cur+=piece;
+    if(cur.length>=LIMIT){ parts.push(cur.trim()); cur=''; }
   }
-  tryNext();
+  if(cur.trim()) parts.push(cur.trim());
+  return parts.length?parts:[s];
 }
-function speak(text, lang){
-  if(!text) return;
+function ttsPlayer(){
+  if(!ttsPlayerEl){
+    try{ ttsPlayerEl=new Audio(); ttsPlayerEl.preload='auto'; }catch(e){ ttsPlayerEl=null; }
+  }
+  return ttsPlayerEl;
+}
+function silentWav(){
+  if(silentUrl) return silentUrl;
+  try{
+    var n=800, sr=8000, buf=new ArrayBuffer(44+n), v=new DataView(buf), i;
+    function wr(o,str){ for(var j=0;j<str.length;j++) v.setUint8(o+j, str.charCodeAt(j)); }
+    wr(0,'RIFF'); v.setUint32(4,36+n,true); wr(8,'WAVEfmt '); v.setUint32(16,16,true);
+    v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,sr,true); v.setUint32(28,sr,true);
+    v.setUint16(32,1,true); v.setUint16(34,8,true); wr(36,'data'); v.setUint32(40,n,true);
+    for(i=0;i<n;i++) v.setUint8(44+i,128);
+    silentUrl=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+  }catch(e){ silentUrl=''; }
+  return silentUrl;
+}
+/* разблокировка звука на первом касании/клике (iOS/Android не дают играть без жеста) */
+function unlockAudio(){
+  if(audioUnlocked) return;
+  audioUnlocked=true;
+  var p=ttsPlayer(), su=silentWav();
+  if(!p || !su) return;
+  try{
+    unlockPend=true; p.muted=true; p.src=su;
+    var pr=p.play();
+    if(pr && pr.then){
+      pr.then(function(){ if(unlockPend){ unlockPend=false; try{ p.pause(); }catch(e){} } p.muted=false; },
+              function(){ unlockPend=false; p.muted=false; });
+    }else{ unlockPend=false; try{ p.pause(); }catch(e){} p.muted=false; }
+  }catch(e){ unlockPend=false; }
+}
+document.addEventListener('pointerdown', unlockAudio, true);
+document.addEventListener('click', unlockAudio, true);
+document.addEventListener('keydown', unlockAudio, true);
+
+function ttsUrl(text, tl){
+  return '/api/tts?text='+encodeURIComponent(text)+'&lang='+encodeURIComponent(tl);
+}
+function ttsFetch(text, tl, cb){
+  var key=tl+'|'+text;
+  if(ttsCache[key]){ cb(ttsCache[key]); return; }
+  if(typeof fetch!=='function'){ cb(null); return; }
+  fetch(ttsUrl(text, tl)).then(function(r){
+    if(!r || !r.ok) throw new Error('tts '+(r?r.status:0));
+    return r.blob();
+  }).then(function(b){
+    if(!b || b.size<120) throw new Error('tts empty');
+    var u=URL.createObjectURL(b);
+    if(ttsCacheN>=220){
+      for(var k in ttsCache){ if(ttsCache.hasOwnProperty(k)){ try{ URL.revokeObjectURL(ttsCache[k]); }catch(e){} } }
+      ttsCache={}; ttsCacheN=0;
+    }
+    ttsCache[key]=u; ttsCacheN++;
+    cb(u);
+  }).catch(function(){ cb(null); });
+}
+function stopRemote(){
+  playSess++;
+  var a=remoteA || ttsPlayerEl;
+  remoteA=null;
+  if(a){ try{ a.onended=null; a.onerror=null; a.pause(); }catch(e){} }
+}
+function speakDone(gen){
+  if(gen!==speakGen) return;
+  speakBusy=false;
+  if(speakQueue.length){
+    var nx=speakQueue.shift();
+    speakTimer=setTimeout(function(){
+      speakTimer=null;
+      if(speakBusy) return;
+      speakRun(nx.text, nx.lang);
+    }, 60);
+  }
+}
+/* запасной вариант: системный голос, тоже кусками (Chrome обрывает длинные реплики ~15 с) */
+function speakLocal(chunks, lang, gen){
   var ss=window.speechSynthesis;
-  if(!ss && !window.Audio) return;
-  if(ss){ try{ ss.cancel(); }catch(e){} }    // гасим предыдущую реплику
-  stopRemote();
-  var gen=++speakGen;                        // счётчик: выигрывает последний вызов
-  if(speakTimer){ clearTimeout(speakTimer); speakTimer=null; }
-  function mk(retry){
-    var u=new SpeechSynthesisUtterance(String(text));
-    u.lang = (LANGS[lang] && LANGS[lang].tts) || 'ru-RU';
-    u.rate = 0.9;
+  if(!ss || typeof SpeechSynthesisUtterance==='undefined'){ speakDone(gen); return; }
+  var i=0, safety=null, voiceWait=0;
+  function clearSafe(){ if(safety){ clearTimeout(safety); safety=null; } }
+  function next(){
+    if(gen!==speakGen) return;
+    if(i>=chunks.length){ clearSafe(); speakDone(gen); return; }
+    if(!voices.length && voiceWait<8){ voiceWait++; safety=setTimeout(next, 250); return; }
+    var txt=chunks[i++];
+    var u=new SpeechSynthesisUtterance(String(txt));
+    u.lang=(LANGS[lang] && LANGS[lang].tts)||'ru-RU';
+    u.rate=0.9;
     var v=findVoice(lang);
-    if(v && retry===0) u.voice=v;   // при повторе даём системе сама выбрать голос
-    return u;
-  }
-  function go(retry){
-    if(gen!==speakGen) return;             // вызов устарел
-    if(!voices.length && retry<5){         // голоса ещё не загружены — ждём их
-      speakTimer=setTimeout(function(){ if(gen===speakGen) go(retry+1); }, 300);
-      return;
-    }
-    if(retry===0 && !ss){ speakRemote(text, lang, gen, go); return; }
-    if(retry===0 && !hasVoice(lang)){      // голоса языка нет — не даём русскому «съесть» текст
-      speakRemote(text, lang, gen, go);
-      return;
-    }
-    var u=mk(retry), started=false;
+    if(v) u.voice=v;
+    var started=false, ended=false;
+    function fin(){ if(ended) return; ended=true; clearSafe(); if(gen!==speakGen) return; setTimeout(next, 40); }
     u.onstart=function(){ started=true; try{ ss.resume(); }catch(e){} };
-    u.onerror=function(){
-      if(gen===speakGen && retry<2) setTimeout(function(){ if(gen===speakGen) go(retry+1); }, 200);
-    };
-    try{ ss.resume(); ss.speak(u); }catch(e){ return; }
-    // Chrome/Edge молча «проглатывают» реплику после cancel() —
-    // если через 700мс она не стартовала и ничего не играет, повторяем
-    setTimeout(function(){
-      if(!started && !ss.speaking && retry<2 && gen===speakGen){
-        setTimeout(function(){ if(gen===speakGen) go(retry+1); }, 200);
-      }
-    }, 700);
+    u.onend=fin;
+    u.onerror=fin;
+    try{ ss.resume(); ss.speak(u); }catch(e){ fin(); return; }
+    clearSafe();
+    var watchN=0;
+    function watch(){
+      if(ended || gen!==speakGen) return;
+      if(!started && (!ss.speaking && !ss.pending || ++watchN>=8)){ fin(); return; }
+      safety=setTimeout(watch, 1000);
+    }
+    safety=setTimeout(watch, 1500);   // страховка: не стартовало и движок молчит — идём дальше, не повторяя
   }
-  // пауза после cancel(): speak() сразу за cancel() — известный race, обрыв на полслова
-  speakTimer=setTimeout(function(){ speakTimer=null; go(0); }, 150);
+  next();
+}
+function speakRun(text, lang){
+  var gen=++speakGen;
+  if(speakTimer){ clearTimeout(speakTimer); speakTimer=null; }
+  stopRemote();
+  if(window.speechSynthesis){ try{ window.speechSynthesis.cancel(); }catch(e){} }
+  speakBusy=true;
+  var tl=(LANGS[lang] && LANGS[lang].tts)||'ru-RU';
+  var chunks=ttsSplit(text);
+  if(!chunks.length){ speakDone(gen); return; }
+  var idx=0;
+  function playNext(){
+    if(gen!==speakGen) return;
+    if(idx>=chunks.length){ speakDone(gen); return; }
+    var cur=idx++;
+    if(idx<chunks.length) ttsFetch(chunks[idx], tl, function(){});   // предзагрузка следующего куска
+    ttsFetch(chunks[cur], tl, function(url){
+      if(gen!==speakGen) return;
+      if(!url){ speakLocal(chunks.slice(cur), lang, gen); return; }
+      var p=ttsPlayer();
+      if(!p){ speakLocal(chunks.slice(cur), lang, gen); return; }
+      var sess=++playSess;
+      remoteA=p;
+      if(unlockPend) unlockPend=false;
+      p.muted=false;
+      p.onended=function(){
+        if(playSess!==sess || gen!==speakGen) return;
+        remoteA=null; playNext();
+      };
+      p.onerror=function(){
+        if(playSess!==sess || gen!==speakGen) return;
+        remoteA=null;
+        var key=tl+'|'+chunks[cur];
+        if(ttsCache[key]===url){ try{ URL.revokeObjectURL(url); }catch(e){} delete ttsCache[key]; ttsCacheN=Math.max(0, ttsCacheN-1); }
+        speakLocal(chunks.slice(cur), lang, gen);
+      };
+      try{ if(p.src!==url) p.src=url; else { try{ p.currentTime=0; }catch(e){} } }catch(e){ speakLocal(chunks.slice(cur), lang, gen); return; }
+      var pr=p.play();
+      if(pr && pr.catch) pr.catch(function(){
+        if(playSess!==sess || gen!==speakGen) return;
+        remoteA=null;
+        speakLocal(chunks.slice(cur), lang, gen);
+      });
+    });
+  }
+  playNext();
+}
+/* mode='auto' (или true) — не обрывать текущую реплику, а проиграть после неё (последняя авто-реплика заменяет очередь) */
+function speak(text, lang, mode){
+  if(!text) return;
+  var q=(mode===true || mode==='auto' || mode==='queue');
+  if(q && speakBusy){ speakQueue=[{text:String(text), lang:lang}]; return; }
+  speakQueue=[];
+  speakRun(String(text), lang);
 }
 var TTS_TEST={cn:'苹果', ja:'りんご', ko:'사과'};   // «яблоко»
 
@@ -1179,15 +1367,15 @@ function renderSettings(){
   }
   var vl=document.getElementById('voiceList');
   if(vl){
-    var h='<div class="set-row"><span>Голоса для языков</span></div>';
+    var h='<div class="set-row"><span>Озвучка слов</span></div>';
     for(var li=0; li<LANG_KEYS.length; li++){
       var lk=LANG_KEYS[li], has=!!findVoice(lk);
       h+='<div class="set-row"><span>'+LANGS[lk].name+'</span>'+
          '<span style="display:flex; gap:8px; align-items:center">'+
-         '<span class="vstat '+(has?'ok">✓ голос есть':'warn">⚠ нет голоса')+'</span>'+
+         '<span class="vstat ok">✓ '+(has?'сервер + голос ОС':'онлайн-голос')+'</span>'+
          '<button class="btn-mini" data-test="'+lk+'">🔊 тест</button></span></div>';
     }
-    h+='<span class="desc">нет голоса — слова молчат. Включите языковой пакет Windows (Настройки → Время и язык → Язык → Речь) либо откройте приложение в Microsoft Edge — в нём есть онлайн-голоса китайского/японского/корейского.</span>';
+    h+='<span class="desc">Озвучка идёт через сервер (Google TTS, mp3) — работает без установленных голосов и не обрывает длинные фразы. Если сервер недоступен, используется системный голос браузера.</span>';
     vl.innerHTML=h;
   }
 }
@@ -1449,7 +1637,7 @@ function renderCard(){
   if(store.mode!=='all') attachImg(card.w);
   if(store.autoSpeak && store.mode!=='all'){
     var p=targetParts(card.w, curLang);
-    setTimeout(function(){ speak(p.main, curLang); }, 150);
+    setTimeout(function(){ speak(p.main, curLang, 'auto'); }, 150);
   }
 }
 function flip(){
@@ -1504,8 +1692,7 @@ function renderQuiz(){
   if(sess.ex==='dictation'){
     var p0=targetParts(w,curLang);
     qhtml='<div class="qsub">прослушайте слово и выберите перевод</div>'+
-      '<button class="speak big" data-speak="'+esc(p0.main)+'" data-lang="'+curLang+'" title="произнести ещё раз">🔊</button>'+
-      (findVoice(curLang)? '' : '<div class="qsub warn">⚠ голос не установлен — слова молчат, см. «Настройки»</div>');
+      '<button class="speak big" data-speak="'+esc(p0.main)+'" data-lang="'+curLang+'" title="произнести ещё раз">🔊</button>';
   }else if(sess.ex==='sentence'){
     var sp=sentenceParts(w);
     qhtml='<div class="qsub">какое слово пропущено?</div>'+
@@ -1538,10 +1725,10 @@ function renderQuiz(){
   updateBar();
   if(sess.ex==='dictation'){
     var pd0=targetParts(w,curLang);
-    setTimeout(function(){ speak(pd0.main, curLang); }, 150);
+    setTimeout(function(){ speak(pd0.main, curLang, 'auto'); }, 150);
   }else if(store.autoSpeak && sess.ex!=='sentence' && store.quizDir==='w2ru'){
     var pp=targetParts(w,curLang);
-    setTimeout(function(){ speak(pp.main, curLang); }, 150);
+    setTimeout(function(){ speak(pp.main, curLang, 'auto'); }, 150);
   }
 }
 function pickOption(i){
@@ -2130,7 +2317,7 @@ function renderWrite(){
     onDone:function(){ writeDone(item); }
   });
   wBind();
-  if(store.autoSpeak) setTimeout(function(){ speak(p.main, curLang); }, 150);
+  if(store.autoSpeak) setTimeout(function(){ speak(p.main, curLang, 'auto'); }, 150);
 }
 function writeDone(item){
   var f=document.getElementById('fb');

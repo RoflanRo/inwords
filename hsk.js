@@ -444,7 +444,7 @@ function renderQuestion(){
     setTimeout(function(){
       if(T && T.autoGen === myGen && !q.done && !q.manualSpoke &&
          document.getElementById('scr-hsktest').classList.contains('active')){
-        A.speak(q.audio, 'cn');
+        A.speak(q.audio, 'cn', 'auto');
       }
     }, 300);
   }

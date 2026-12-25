@@ -380,7 +380,7 @@ function nextQuestion(){
     if(P.q.audio){
       big.innerHTML = '<button class="pz-speak" data-pz="speak" aria-label="прослушать">🔊</button>';
       big.className = 'pz-big pz-audio';
-      (function(a){ setTimeout(function(){ A.speak(a, 'cn'); }, 200); })(P.q.audio);
+      (function(a){ setTimeout(function(){ A.speak(a, 'cn', 'auto'); }, 200); })(P.q.audio);
     }else{
       big.textContent = P.q.big;
       big.className = 'pz-big' + (String(P.q.big || '').length > 14 ? ' pz-sent' : '');
@@ -495,6 +495,9 @@ function renderGamesMenu(){
     '<button class="gz-card" data-gz="mah"><span class="gz-ico">🀄</span>' +
     '<b>Маджонг-слова</b><small>составь слова из плиток-иероглифов: 睡 + 觉 = спать</small>' +
     '<em>🏆 рекорд: ' + (rec.mah ? rec.mah + ' очков' : '—') + '</em></button>' +
+    '<button class="gz-card" data-gz="holes"><span class="gz-ico">🕳️</span>' +
+    '<b>Лунки тем</b><small>разложи слова по лункам-темам: фрукты, животные, одежда…</small>' +
+    '<em>🏆 рекорд: ' + (rec.holes ? rec.holes + ' очков' : '—') + '</em></button>' +
     '</div>';
   el.innerHTML = h;
 }
@@ -532,7 +535,7 @@ function renderAlphabetMenu(){
 
 /* ================= ПРЫЖКИ ================= */
 var activeScr = null;
-var J = null, S = null, M = null, DR = null, MH = null;
+var J = null, S = null, M = null, DR = null, MH = null, H = null;
 
 function wChars(w){ return String((w && w.h) || '').replace(/[（(][^）)]*[）)]/g, '').trim(); }
 function livesTxt(n, max){
@@ -624,7 +627,7 @@ function jzQuestion(){
                    t:String(q.opts[i]), ok:(q.opts[i] === q.answer), state:0});
   }
   if(q.audio){
-    (function(a){ setTimeout(function(){ if(J && J.q === q) A.speak(a, 'cn'); }, 250); })(q.audio);
+    (function(a){ setTimeout(function(){ if(J && J.q === q) A.speak(a, 'cn', 'auto'); }, 250); })(q.audio);
   }
 }
 function jzHit(b){
@@ -781,8 +784,8 @@ function startSnake(){
     '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
     '<div class="mg-title">🐍 Змейка</div>' +
     '<div class="mg-stat"><span id="snLives">♥♥♥</span> · <b id="snScore">0</b> слов</div></div>' +
-    '<div class="mg-note">WASD / стрелки или кнопки ниже. Веди змейку по буквам слова по порядку, ' +
-    'ошибка или стена стоят жизнь.</div>' +
+    '<div class="mg-note">Нажимай <b>W A S D</b> / стрелки или кнопки ниже — змейка делает <b>один шаг за нажатие</b>. ' +
+    'Веди её по буквам слова по порядку; ошибка или стена стоят жизнь.</div>' +
     '<div class="mg-note" id="snPrompt"></div>' +
     '<div class="sn-grid" id="snGrid"></div>' +
     '<div class="sn-toast" id="snToast"></div>' +
@@ -791,20 +794,11 @@ function startSnake(){
     '<button class="mg-pad-btn" data-sn-dir="d" aria-label="вниз">▼</button>' +
     '<button class="mg-pad-btn" data-sn-dir="r" aria-label="вправо">▶</button></div></div>' +
     '<div class="mg-fin" id="snFin" style="display:none"></div>';
-  S = {snake:[{r:3, c:3}, {r:3, c:2}], dir:{r:0, c:1}, nd:{r:0, c:1},
+  S = {snake:[{r:3, c:3}, {r:3, c:2}], dir:{r:0, c:1},
        chars:[], wordChars:[], word:null, idx:0, lives:3, score:0, got:0, wrong:0, aw:0,
-       cd:0, pause:0, over:false, timer:0, ms:320};
+       cd:0, over:false};
   snNextWord();
   snPaint();
-  snLoop();
-}
-function snLoop(){
-  if(!S || S.over) return;
-  S.timer = setTimeout(function(){
-    if(!S || S.over) return;
-    snStep();
-    snLoop();
-  }, S.ms || 320);
 }
 function snSpawn(){
   var r, c, i, best, cand, dist, d;
@@ -821,7 +815,7 @@ function snSpawn(){
     if(cand.length) best = rnd(cand);
     if(best){
       S.snake = [{r:best.r, c:best.c}, {r:best.r, c:best.c - 1}];
-      S.dir = {r:0, c:1}; S.nd = {r:0, c:1};
+      S.dir = {r:0, c:1};
       return true;
     }
     // места нет — убираем одну букву-обманку рядом с пустой клеткой (буквы слова не трогаем)
@@ -836,13 +830,12 @@ function snSpawn(){
     S.chars[d.r][d.c] = '';
   }
   S.snake = [{r:3, c:3}, {r:3, c:2}];
-  S.dir = {r:0, c:1}; S.nd = {r:0, c:1};
+  S.dir = {r:0, c:1};
   return false;
 }
 function stopSnake(){
   if(!S) return;
   S.over = true;
-  clearTimeout(S.timer);
   S = null;
 }
 function snPool(){
@@ -861,7 +854,7 @@ function snNextWord(){
   S.wordChars = wChars(w).split('');
   S.idx = 0;
   S.snake = [{r:3, c:3}, {r:3, c:2}];
-  S.dir = {r:0, c:1}; S.nd = {r:0, c:1};
+  S.dir = {r:0, c:1};
   var cells = [], i, all = [];
   for(i = 0; i < 49; i++){ cells.push(''); all.push(i); }
   var wordSet = {};
@@ -897,10 +890,8 @@ function snNextWord(){
       if(cc && S.wordChars.indexOf(cc) < 0) S.chars[r][c] = '';
     }
   }
-  // скорость растёт с каждым собранным словом: 320 мс → 230 мс на шаг
-  S.ms = Math.max(230, 320 - S.score * 12);
+  // шаг — только по нажатию (W/A/S/D, стрелки, D-pad): авто-движения нет
   snSpawn();
-  S.pause = Date.now() + 1000;
   snHud();
 }
 /* проверка: к каждой букве слова можно подойти по пустым клеткам (иначе слово не собрать) */
@@ -977,19 +968,20 @@ function snLose(msg, isWrong){
   snToast(msg + ' −1 жизнь');
   if(S.lives <= 0){ snOver(); return; }
   snSpawn();
-  S.cd = Date.now() + 900;
-  S.pause = Date.now() + 900;      // короткая пауза после возрождения
+  S.cd = Date.now() + 900;         // короткая пауза, чтобы не терять жизни серией случайных нажатий
   snHud(); snPaint();
 }
-function snSetDir(k){
+/* один шаг змейки по нажатию клавиши/D-pad; назад в шею нельзя */
+function snMove(k){
   if(!S || S.over) return;
   var d = (k === 'u') ? {r:-1, c:0} : (k === 'd') ? {r:1, c:0} : (k === 'l') ? {r:0, c:-1} : (k === 'r') ? {r:0, c:1} : null;
-  if(d && !(d.r === -S.dir.r && d.c === -S.dir.c)) S.nd = d;
+  if(!d) return;
+  if(d.r === -S.dir.r && d.c === -S.dir.c) return;
+  S.dir = d;
+  snStep();
 }
 function snStep(){
   if(!S || S.over) return;
-  if(Date.now() < (S.pause || 0)) return;
-  S.dir = S.nd;
   var head = S.snake[0];
   var nr = head.r + S.dir.r, nc = head.c + S.dir.c;
   if(nr < 0 || nr > 6 || nc < 0 || nc > 6){ snLose('Стена!'); return; }
@@ -1005,7 +997,7 @@ function snStep(){
       S.score++;
       if(S.score % 3 === 0){ addAward('snake', 1); S.aw++; }
       snToast('🎉 Собрано: ' + S.word.r);
-      A.speak(wChars(S.word), 'cn');
+      A.speak(wChars(S.word), 'cn', 'auto');
       snNextWord();
       snPaint();
       return;
@@ -1025,7 +1017,6 @@ function snStep(){
 function snOver(){
   if(!S || S.over) return;
   S.over = true;
-  clearTimeout(S.timer);
   var rec = saveRec('snake', S.score, 'max');
   var g = gsAdd('snake', S.got || 0, S.wrong || 0, {best: rec.best});
   var st = loadState(), weak = weakTop(st, 3);
@@ -1068,32 +1059,47 @@ function mtRound(){
     for(var i = 0; i < words.length; i++){ if(!words[i].p){ mode = 'h2r'; break; } }
   }
   M = {words:words, mode:mode, sel:-1, matched:0, moves:0, wrong:0,
-       done:[false, false, false, false, false, false], over:false};
+       done:[false, false, false, false, false, false],
+       rorder:shuffle([0, 1, 2, 3, 4, 5]),   // порядок правых вариантов фиксируется на раунд
+       over:false};
   var what = document.getElementById('mtWhat');
   if(what){
     what.textContent = (mode === 'h2r' ? 'Иероглиф слева ↔ перевод справа' :
                         mode === 'p2r' ? 'Пиньинь слева ↔ перевод справа' :
                         'Перевод слева ↔ иероглиф справа') +
-      '. Кликни слева, потом справа — соедини все 6 пар!';
+      '. Кликни слева, потом справа — соедини все 6 пар. Каждая пара получает свой цвет!';
   }
   mtPaint();
+}
+/* цвета пар: одинаковые у левой и правой карточки одной пары, у разных пар — разные */
+var MT_COLORS = [
+  {bg:'#FFCDD2', bd:'#C62828', tx:'#8E0000'},   // красный
+  {bg:'#C8E6C9', bd:'#2E7D32', tx:'#1B5E20'},   // зелёный
+  {bg:'#BBDEFB', bd:'#1565C0', tx:'#0D47A1'},   // синий
+  {bg:'#E1BEE7', bd:'#6A1B9A', tx:'#4A148C'},   // фиолетовый
+  {bg:'#FFE0B2', bd:'#E65100', tx:'#BF360C'},   // оранжевый
+  {bg:'#B2DFDB', bd:'#00695C', tx:'#004D40'}    // бирюзовый
+];
+function mtStyle(i){
+  var c = MT_COLORS[i % MT_COLORS.length];
+  return ' style="background:' + c.bg + ';border-color:' + c.bd + ';box-shadow:3px 3px 0 ' + c.bd + ';color:' + c.tx + '"';
 }
 function mtPaint(){
   var el = document.getElementById('mtBody');
   if(!el || !M) return;
   var left = '', right = '', i, k;
-  var order = shuffle([0, 1, 2, 3, 4, 5]);
   for(i = 0; i < 6; i++){
     var w = M.words[i];
     var lt = M.mode === 'h2r' ? wChars(w) : (M.mode === 'p2r' ? (w.p || wChars(w)) : w.r);
     left += '<button class="mg-mitem' + (M.mode !== 'r2h' ? ' zh' : ' ru') +
-      (M.done[i] ? ' ok' : (M.sel === i ? ' sel' : '')) + '" data-mt-l="' + i + '">' +
-      esc(lt) + '</button>';
+      (M.done[i] ? ' ok' : (M.sel === i ? ' sel' : '')) + '"' + (M.done[i] ? mtStyle(i) : '') +
+      ' data-mt-l="' + i + '">' + esc(lt) + '</button>';
   }
   for(k = 0; k < 6; k++){
-    i = order[k];
-    right += '<button class="mg-mitem' + (M.mode === 'r2h' ? ' zh' : '') + (M.done[i] ? ' ok' : '') +
-      '" data-mt-r="' + i + '">' + esc(M.mode === 'r2h' ? wChars(M.words[i]) : M.words[i].r) + '</button>';
+    i = M.rorder[k];
+    right += '<button class="mg-mitem' + (M.mode === 'r2h' ? ' zh' : '') + (M.done[i] ? ' ok' : '') + '"' +
+      (M.done[i] ? mtStyle(i) : '') +
+      ' data-mt-r="' + i + '">' + esc(M.mode === 'r2h' ? wChars(M.words[i]) : M.words[i].r) + '</button>';
   }
   el.innerHTML = '<div class="mg-mgrid">' + left + '</div><div class="mg-mgrid">' + right + '</div>';
   var mv = document.getElementById('mtMoves'), dn = document.getElementById('mtDone');
@@ -1310,8 +1316,8 @@ function drPaint(){
   var bar = document.getElementById('drBar');
   if(bar) bar.style.width = (total ? found / total * 100 : 0) + '%';
 
-  // слоты вокруг героя
-  var half = Math.ceil(total / 2), leftH = '', rightH = '', used = {};
+  // слоты: герой сверху, слоты крупной сеткой 2×N (на широком экране 4×N)
+  var slotsH = '', used = {};
   for(i = 0; i < total; i++){
     var s = sc.slots[i], key = DR.placed[i], w = DR_WORDS[s.key] || {e:s.emoji, r:''};
     var cls = 'dr-slot' + (key ? ' dr-filled' : '') + (DR.selSlot === i ? ' dr-selslot' : '') +
@@ -1323,22 +1329,21 @@ function drPaint(){
       var lw = locWord(key, lang), dw = DR_WORDS[key] || {e:s.emoji, r:''};
       inner = '<span class="dr-slot-emoji">' + dw.e + '</span>' +
         '<span class="dr-slot-word">' + esc(lw.txt) + '</span>' +
-        '<span class="dr-slot-rom">' + esc(lw.rom || dw.r) + '</span>';
+        '<span class="dr-slot-rom">' + esc(lw.rom || dw.r) + '</span>' +
+        '<span class="dr-slot-ru">' + esc(dw.r) + '</span>';
     }else{
       inner = '<span class="dr-slot-emoji">' + s.emoji + '</span>' +
         '<span class="dr-slot-cue">' + esc(cue) + '</span>' +
         '<span class="dr-slot-q">?</span>';
     }
-    var btn = '<button class="' + cls + '" data-dr-slot="' + i + '">' + inner + '</button>';
-    if(i < half) leftH += btn; else rightH += btn;
+    slotsH += '<button class="' + cls + '" data-dr-slot="' + i + '">' + inner + '</button>';
   }
   var stage = document.getElementById('drStage');
   if(stage){
-    stage.innerHTML = '<div class="dr-col">' + leftH + '</div>' +
-      '<div class="dr-hero"><div class="dr-hero-emoji">' + sc.hero + '</div>' +
-      '<div class="dr-hero-txt">' + found + ' / ' + total + '</div>' +
-      '<div class="dr-hero-sub">' + esc(sc.title) + '</div></div>' +
-      '<div class="dr-col">' + rightH + '</div>';
+    stage.innerHTML = '<div class="dr-hero"><div class="dr-hero-emoji">' + sc.hero + '</div>' +
+      '<div class="dr-hero-info"><div class="dr-hero-txt">' + found + ' / ' + total + '</div>' +
+      '<div class="dr-hero-sub">' + esc(sc.title) + '</div></div></div>' +
+      '<div class="dr-slots">' + slotsH + '</div>';
   }
 
   // пул слов
@@ -1708,7 +1713,7 @@ function mahSolve(a, b, w){
   MH.score += 100 + (MH.combo - 1) * 25;
   MH.solved[w.h] = true;
   blip(true);
-  A.speak(wChars(w), 'cn');
+  A.speak(wChars(w), 'cn', 'auto');
   var ea = document.querySelector('[data-mah-tile="' + a.id + '"]'), eb = document.querySelector('[data-mah-tile="' + b.id + '"]');
   if(ea) ea.classList.add('mah-gone');
   if(eb) eb.classList.add('mah-gone');
@@ -1748,6 +1753,238 @@ function mahWin(){
   fanfare();
 }
 
+/* ---------------- «Лунки тем» (CN): разложи слова по лункам-темам ---------------- */
+var TH_TOPICS = [
+  {key:'水果',     name:'Фрукты',    emoji:'🍎'},
+  {key:'动物',     name:'Животные',  emoji:'🐾'},
+  {key:'衣服',     name:'Одежда',    emoji:'👕', skip:['脱']},
+  {key:'食物',     name:'Еда',       emoji:'🍚', skip:['喝']},
+  {key:'身体',     name:'Тело',      emoji:'🧍', skip:['医院','医生','药','感冒','疼','体温','病']},
+  {key:'交通',     name:'Транспорт', emoji:'🚌', skip:['迟到']},
+  {key:'天气',     name:'Погода',    emoji:'☀️'},
+  {key:'家庭',     name:'Семья',     emoji:'👨‍👩‍👧', skip:['名字','年龄','人']},
+  {key:'颜色',     name:'Цвета',     emoji:'🎨', skip:['大','小','高','长','短','新','快','慢','贵','便宜','干净','脏','难','白']},
+  {key:'时间',     name:'Время',     emoji:'🕐'},
+  {key:'城市',     name:'Город',     emoji:'🏙️', skip:['地方','附近']},
+  {key:'体育运动', name:'Спорт',     emoji:'⚽'}
+];
+var TH_NEED = 3, TH_HOLES = 6;
+function thGoodWord(w){
+  if(!w || !w.h || !w.p || !w.r) return false;
+  var s = wChars(w);
+  if(!s || s.length < 1 || s.length > 3) return false;
+  if(/[^\u4e00-\u9fff]/.test(s)) return false;
+  var r = String(w.r);
+  if(r.length > 22 || /[;\/()（）0-9a-zA-Z]/.test(r)) return false;
+  return true;
+}
+function thPileItem(id){
+  if(!H) return null;
+  for(var i = 0; i < H.pile.length; i++){ if(H.pile[i].id === id) return H.pile[i]; }
+  return null;
+}
+/* 6 тем из INWORDS_DATA.topics по 3 слова в каждой.
+   Слова, которые встречаются сразу в нескольких темах (напр. 医院 — «тело» и «город»),
+   не берём: чтобы у слова была ровно одна правильная лунка. */
+function thPickTopics(){
+  var D = window.INWORDS_DATA, src = (D && D.topics) || [];
+  var cands = [], allH = {}, ti, i, j;
+  for(ti = 0; ti < TH_TOPICS.length; ti++){
+    var cfg = TH_TOPICS[ti], tp = null;
+    for(i = 0; i < src.length; i++){
+      if(src[i] && String(src[i].t || '').indexOf(cfg.key) === 0){ tp = src[i]; break; }
+    }
+    if(!tp) continue;
+    var ws = [];
+    for(i = 0; i < tp.w.length; i++){
+      if(thGoodWord(tp.w[i]) && !(cfg.skip && cfg.skip.indexOf(wChars(tp.w[i])) >= 0)) ws.push(tp.w[i]);
+    }
+    if(ws.length < TH_NEED) continue;
+    for(i = 0; i < ws.length; i++){ var hk = wChars(ws[i]); allH[hk] = (allH[hk] || 0) + 1; }
+    cands.push({cfg:cfg, words:ws});
+  }
+  var uniq = [];
+  for(i = 0; i < cands.length; i++){
+    var c0 = cands[i], uw = [];
+    for(j = 0; j < c0.words.length; j++){ if(allH[wChars(c0.words[j])] === 1) uw.push(c0.words[j]); }
+    if(uw.length >= TH_NEED) uniq.push({cfg:c0.cfg, words:shuffle(uw)});
+  }
+  uniq = shuffle(uniq);
+  var holes = [], usedH = {};
+  for(i = 0; i < uniq.length && holes.length < TH_HOLES; i++){
+    var c = uniq[i], picked = [];
+    for(j = 0; j < c.words.length && picked.length < TH_NEED; j++){
+      var s = wChars(c.words[j]);
+      if(usedH[s]) continue;
+      usedH[s] = 1; picked.push(c.words[j]);
+    }
+    if(picked.length < TH_NEED) continue;
+    holes.push({name:c.cfg.name, emoji:c.cfg.emoji, words:[], need:TH_NEED, done:false, picked:picked});
+  }
+  return holes;
+}
+function thToast(text, cls){
+  var el = document.getElementById('thToast');
+  if(!el) return;
+  el.textContent = text || '';
+  el.className = 'th-toast' + (text ? ' show' : '') + (cls ? ' ' + cls : '');
+}
+function startHoles(){
+  stopHoles();
+  var body = document.getElementById('holesBody');
+  if(!body) return;
+  var holes = thPickTopics();
+  var pile = [], i, j, id = 0, total = 0;
+  for(i = 0; i < holes.length; i++){
+    for(j = 0; j < holes[i].picked.length; j++){
+      pile.push({id:id++, w:holes[i].picked[j], hole:i, done:false});
+      total++;
+    }
+    delete holes[i].picked;
+  }
+  pile = shuffle(pile);
+  H = {holes:holes, pile:pile, sel:null, selHole:-1, ok:0, bad:0, score:0, combo:0, maxCombo:0,
+       moved:0, total:total, over:false, dragId:null};
+  body.innerHTML =
+    '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
+    '<div class="mg-title">🕳️ Лунки тем</div>' +
+    '<div class="mg-stat">⭐ <b id="thScore">0</b> · ✅ <b id="thDone">0</b>/' + total + '</div></div>' +
+    '<div class="mg-note">В центре — куча слов, по бокам — цветные <b>лунки-темы</b>. ' +
+    'Выбери слово и нажми на подходящую лунку (или перетащи слово мышкой). ' +
+    'Верное слово падает в лунку, ошибка сбрасывает серию и показывает нужную тему.</div>' +
+    '<div class="th-board" id="thBoard"></div>' +
+    '<div class="th-sel" id="thSel"></div>' +
+    '<div class="th-toast" id="thToast"></div>' +
+    '<div class="mg-fin" id="thFin" style="display:none"></div>';
+  thPaint();
+  thToast('Выбери слово в центре и нажми на его тему — или перетащи слово в лунку.', '');
+}
+function stopHoles(){
+  if(!H) return;
+  H.over = true;
+  H = null;
+}
+function thPaint(){
+  if(!H) return;
+  var board = document.getElementById('thBoard');
+  if(!board) return;
+  var leftH = '', rightH = '', pileH = '', i, k;
+  for(i = 0; i < H.holes.length; i++){
+    var h = H.holes[i], ws = '';
+    for(k = 0; k < h.words.length; k++) ws += '<span class="th-in">' + esc(wChars(h.words[k])) + '</span>';
+    var btn = '<button class="th-hole th-c' + (i % 6) +
+      (h.done ? ' th-done' : '') + (H.selHole === i ? ' th-selhole' : '') +
+      '" data-th-hole="' + i + '">' +
+      '<span class="th-hole-emoji">' + h.emoji + '</span>' +
+      '<span class="th-hole-name">' + esc(h.name) + '</span>' +
+      '<span class="th-hole-cnt">' + h.words.length + ' / ' + h.need + (h.done ? ' ✓' : '') + '</span>' +
+      (h.words.length ? '<span class="th-hole-words">' + ws + '</span>' : '') +
+      '</button>';
+    if(i < 3) leftH += btn; else rightH += btn;
+  }
+  var leftN = 0;
+  for(i = 0; i < H.pile.length; i++){
+    var p = H.pile[i];
+    if(p.done) continue;
+    leftN++;
+    pileH += '<button class="th-word' + (H.sel === p.id ? ' th-sel' : '') +
+      '" draggable="true" data-th-word="' + p.id + '">' +
+      '<span class="th-word-main">' + esc(wChars(p.w)) + '</span>' +
+      '<span class="th-word-rom">' + esc(p.w.p || '') + '</span>' +
+      '<span class="th-word-ru">' + esc(p.w.r) + '</span></button>';
+  }
+  if(!leftN) pileH = '<div class="th-empty">Все слова разложены! 🎉</div>';
+  board.innerHTML = '<div class="th-side" id="thLeft">' + leftH + '</div>' +
+    '<div id="thPile"><div class="th-pile">' + pileH + '</div></div>' +
+    '<div class="th-side" id="thRight">' + rightH + '</div>';
+  var sc = document.getElementById('thScore'), dn = document.getElementById('thDone'), sl = document.getElementById('thSel');
+  if(sc) sc.textContent = H.score;
+  if(dn) dn.textContent = H.moved;
+  if(sl){
+    var cur = H.sel !== null ? thPileItem(H.sel) : null;
+    if(cur) sl.innerHTML = 'Выбрано: <b>' + esc(wChars(cur.w)) + '</b> ' + esc(cur.w.p || '') + ' — ' + esc(cur.w.r) + '. Нажми на лунку-тему.';
+    else if(H.selHole >= 0) sl.innerHTML = 'Тема выбрана: <b>' + H.holes[H.selHole].emoji + ' ' + esc(H.holes[H.selHole].name) + '</b>. Теперь нажми на слово в центре.';
+    else sl.textContent = 'Выбери слово в центре и нажми на его тему — или перетащи слово в лунку.';
+  }
+}
+function thClickWord(id){
+  if(!H || H.over) return;
+  var p = thPileItem(id);
+  if(!p || p.done) return;
+  if(H.selHole >= 0){ thTry(p, H.selHole); return; }
+  H.sel = (H.sel === id ? null : id);
+  blip(true);
+  A.speak(wChars(p.w), 'cn');
+  thPaint();
+}
+function thClickHole(hi){
+  if(!H || H.over) return;
+  var h = H.holes[hi];
+  if(!h || h.done) return;
+  if(H.sel !== null){
+    var p = thPileItem(H.sel);
+    if(p && !p.done){ thTry(p, hi); return; }
+    H.sel = null;
+  }
+  H.selHole = (H.selHole === hi ? -1 : hi);
+  blip(true);
+  thPaint();
+}
+function thTry(p, hi){
+  if(!H || H.over || !p || p.done) return;
+  var h = H.holes[hi];
+  if(!h || h.done) return;
+  if(p.hole === hi){
+    p.done = true; H.ok++; H.moved++; H.combo++;
+    if(H.combo > H.maxCombo) H.maxCombo = H.combo;
+    H.score += 10 + (H.combo - 1) * 2;
+    h.words.push(p.w);
+    if(h.words.length >= h.need) h.done = true;
+    H.sel = null; H.selHole = -1;
+    blip(true);
+    A.speak(wChars(p.w), 'cn', 'auto');
+    var msg = '✓ ' + wChars(p.w) + ' (' + p.w.r + ') → ' + h.emoji + ' ' + h.name +
+      (H.combo > 1 ? ' · серия ×' + H.combo : '');
+    thPaint();
+    thToast(msg, 'ok');
+    if(H.moved >= H.total) thWin();
+  }else{
+    H.bad++; H.combo = 0;
+    H.score = Math.max(0, H.score - 5);
+    markWeak('cn:' + p.w.h, wChars(p.w) + ' ' + (p.w.p || '') + ' — ' + p.w.r, 'holes');
+    blip(false);
+    H.sel = null; H.selHole = -1;
+    thPaint();
+    thToast('✗ «' + wChars(p.w) + '» (' + p.w.r + ') — это не «' + h.name + '», а «' + H.holes[p.hole].name + '»', 'bad');
+    var he = document.querySelector('#holesBody [data-th-hole="' + hi + '"]');
+    if(he){ he.classList.add('th-bad'); setTimeout(function(){ if(he) he.classList.remove('th-bad'); }, 380); }
+  }
+}
+function thWin(){
+  if(!H || H.over) return;
+  H.over = true;
+  var rec = saveRec('holes', H.score, 'max');
+  addAward('holes', 1);
+  gsAdd('holes', H.ok, H.bad, {best: rec.best});
+  var acc = H.ok + H.bad ? Math.round(H.ok / (H.ok + H.bad) * 100) : 100;
+  var st = loadState();
+  var weak = weakTop(st, 4);
+  var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
+  var fin = document.getElementById('thFin');
+  if(fin){
+    fin.style.display = 'block';
+    fin.innerHTML = '<h3>🕳️ Все слова по лункам!</h3>' +
+      '<img class="pz-fin-img" alt="награда" src="data:image/svg+xml;utf8,' + encodeURIComponent(awardSVG(awards(st, 'holes') - 1)) + '">' +
+      '<p>Очки: <b>' + H.score + '</b> · слов разложено: <b>' + H.ok + '</b> · точность: <b>' + acc + '%</b><br>' +
+      'Лучшая серия: <b>×' + H.maxCombo + '</b> · ошибок: <b>' + H.bad + '</b>' +
+      '<br>🏆 Рекорд: <b>' + rec.best + '</b>' + (rec.isRec ? ' — новый!' : '') +
+      '<br>🎁 +1 награда (всего: ' + awards(st, 'holes') + ')</p>' + weakTxt +
+      '<div class="row2"><button class="btn know" data-th="again">Ещё партия</button>' +
+      '<button class="btn" data-go="scr-games">В меню</button></div>';
+  }
+  fanfare();
+}
+
 /* ---------------- статистика мини-игр (для экрана «Статистика») ---------------- */
 function statSub(base, key, gs){
   var g = gs && gs[key];
@@ -1776,6 +2013,8 @@ window.INWORDS_GAMES = {
                sub: statSub('🎁 наград', 'dress', gs)});
     rows.push({ico:'🀄', name:'Маджонг-слова (CN)', val:rec.mah || 0,
                sub: statSub('очков · рекорд', 'mah', gs)});
+    rows.push({ico:'🕳️', name:'Лунки тем (CN)', val:rec.holes || 0,
+               sub: statSub('очков · рекорд', 'holes', gs)});
     var wk = weakTop(st, 3), wkAll = 0, wmap = st.weak || {};
     for(var wkKey in wmap){ if(wmap.hasOwnProperty(wkKey) && wmap[wkKey]) wkAll += (wmap[wkKey].n || 0); }
     rows.push({ico:'🧠', name:'Слабые слова и буквы (все игры)', val:wkAll,
@@ -1814,6 +2053,9 @@ document.addEventListener('click', function(e){
     }else if(v === 'mah'){
       startMah();
       A.show('scr-mah');
+    }else if(v === 'holes'){
+      startHoles();
+      A.show('scr-holes');
     }
     return;
   }
@@ -1902,9 +2144,16 @@ document.addEventListener('click', function(e){
     else if(mact === 'again') startMah();
     return;
   }
-  // змейка: экранный D-pad
+  // «Лунки тем»
+  var thw = t.closest('[data-th-word]');
+  if(thw){ thClickWord(+thw.getAttribute('data-th-word')); return; }
+  var thh = t.closest('[data-th-hole]');
+  if(thh){ thClickHole(+thh.getAttribute('data-th-hole')); return; }
+  var thb = t.closest('[data-th]');
+  if(thb){ if(thb.getAttribute('data-th') === 'again') startHoles(); return; }
+  // змейка: экранный D-pad (одно нажатие = один шаг)
   var sdb = t.closest('[data-sn-dir]');
-  if(sdb){ snSetDir(sdb.getAttribute('data-sn-dir')); return; }
+  if(sdb){ snMove(sdb.getAttribute('data-sn-dir')); return; }
   // подсветка пунктов главного меню зала при входе
   if(t.closest && t.closest('[data-go="scr-games"]')){ renderGamesMenu(); }
 });
@@ -1923,14 +2172,15 @@ document.addEventListener('keydown', function(e){
     return;
   }
   if(activeScr === 'scr-snake' && S && !S.over){
-    var k2 = e.key, d = null;
-    if(k2 === 'ArrowUp' || k2 === 'w' || k2 === 'W' || k2 === 'ц' || k2 === 'Ц') d = {r:-1, c:0};
-    else if(k2 === 'ArrowDown' || k2 === 's' || k2 === 'S' || k2 === 'ы' || k2 === 'Ы') d = {r:1, c:0};
-    else if(k2 === 'ArrowLeft' || k2 === 'a' || k2 === 'A' || k2 === 'ф' || k2 === 'Ф') d = {r:0, c:-1};
-    else if(k2 === 'ArrowRight' || k2 === 'd' || k2 === 'D' || k2 === 'в' || k2 === 'В') d = {r:0, c:1};
-    if(d){
+    var k2 = e.key, sdir = null;
+    if(k2 === 'ArrowUp' || k2 === 'w' || k2 === 'W' || k2 === 'ц' || k2 === 'Ц') sdir = 'u';
+    else if(k2 === 'ArrowDown' || k2 === 's' || k2 === 'S' || k2 === 'ы' || k2 === 'Ы') sdir = 'd';
+    else if(k2 === 'ArrowLeft' || k2 === 'a' || k2 === 'A' || k2 === 'ф' || k2 === 'Ф') sdir = 'l';
+    else if(k2 === 'ArrowRight' || k2 === 'd' || k2 === 'D' || k2 === 'в' || k2 === 'В') sdir = 'r';
+    if(sdir){
       e.preventDefault();
-      if(!(d.r === -S.dir.r && d.c === -S.dir.c)) S.nd = d;
+      // шаг только на свежее нажатие: автоповтор клавиши не двигает змейку
+      if(!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) snMove(sdir);
     }
   }
 });
@@ -1959,19 +2209,44 @@ document.addEventListener('pointerdown', function(e){
   }
 }, {passive:false});
 
-/* ---- перетаскивание слов в «Одень героя» ---- */
+/* ---- перетаскивание слов в «Одень героя» и «Лунки тем» ---- */
 document.addEventListener('dragstart', function(e){
   var w = e.target && e.target.closest && e.target.closest('[data-dr-word]');
-  if(!w || !DR) return;
-  DR.dragKey = w.getAttribute('data-dr-word');
-  try{ e.dataTransfer.setData('text/plain', DR.dragKey); e.dataTransfer.effectAllowed = 'move'; }catch(err){}
+  if(w && DR){
+    DR.dragKey = w.getAttribute('data-dr-word');
+    try{ e.dataTransfer.setData('text/plain', DR.dragKey); e.dataTransfer.effectAllowed = 'move'; }catch(err){}
+    return;
+  }
+  var tw = e.target && e.target.closest && e.target.closest('[data-th-word]');
+  if(tw && H && !H.over){
+    H.dragId = +tw.getAttribute('data-th-word');
+    try{ e.dataTransfer.setData('text/plain', 'th:' + H.dragId); e.dataTransfer.effectAllowed = 'move'; }catch(err){}
+  }
 });
 document.addEventListener('dragover', function(e){
+  if(H && !H.over){
+    var hh = e.target && e.target.closest && e.target.closest('[data-th-hole]');
+    if(hh && !hh.classList.contains('th-done')) e.preventDefault();
+  }
   if(!DR) return;
   var s = e.target && e.target.closest && e.target.closest('[data-dr-slot]');
   if(s && !s.classList.contains('dr-filled')) e.preventDefault();
 });
 document.addEventListener('drop', function(e){
+  if(H && !H.over){
+    var th = e.target && e.target.closest && e.target.closest('[data-th-hole]');
+    if(th){
+      e.preventDefault();
+      var tid = H.dragId;
+      try{ var raw = e.dataTransfer.getData('text/plain') || ''; if(raw.indexOf('th:') === 0) tid = +raw.slice(3); }catch(err){}
+      H.dragId = null;
+      if(tid !== null && tid !== undefined && !isNaN(tid)){
+        var tp = thPileItem(tid);
+        if(tp) thTry(tp, +th.getAttribute('data-th-hole'));
+      }
+      return;
+    }
+  }
   if(!DR) return;
   var s = e.target && e.target.closest && e.target.closest('[data-dr-slot]');
   if(!s) return;
@@ -1994,6 +2269,7 @@ A.show = function(id){
   if(id !== 'scr-match') stopMatch();
   if(id !== 'scr-dress') stopDress();
   if(id !== 'scr-mah') stopMah();
+  if(id !== 'scr-holes') stopHoles();
   if(id !== 'scr-puzzle' && P && !P.done) P = null;
   return origShow.apply(this, arguments);
 };
