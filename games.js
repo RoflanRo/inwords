@@ -117,9 +117,9 @@ var HANGUL = [
 ];
 
 var ALPHABETS = {
-  hira: {name:'Хирагана', sub:'🇯🇵 японский · чтение', lang:'ja', glyphs:function(x){ return x.h; }, items:KANA},
-  kata: {name:'Катакана', sub:'🇯🇵 японский · чтение', lang:'ja', glyphs:function(x){ return x.k; }, items:KANA},
-  hang: {name:'Хангыль',  sub:'🇰🇷 корейский · названия букв + звук', lang:'ko', glyphs:function(x){ return x.g; }, items:HANGUL,
+  hira: {name:'Хирагана', sub:'японский · чтение', lang:'ja', flag:'flags/jp.png', glyphs:function(x){ return x.h; }, items:KANA},
+  kata: {name:'Катакана', sub:'японский · чтение', lang:'ja', flag:'flags/jp.png', glyphs:function(x){ return x.k; }, items:KANA},
+  hang: {name:'Хангыль',  sub:'корейский · названия букв + звук', lang:'ko', flag:'flags/kr.png', glyphs:function(x){ return x.g; }, items:HANGUL,
          detail:'14 согласных + 10 гласных + 5 двойных + 11 составных = 40 букв'}
 };
 
@@ -194,13 +194,15 @@ function makeQuestion(alpha, last){
   var items = alpha.items;
   var w = rnd(items);
   var kind = (last === 'read') ? 'find' : (last === 'read2' ? 'find' : (Math.random()<0.5 ? 'read' : 'find'));
-  var opts, answer, prompt, big;
+  var opts, answer, prompt, big, what, rom = null;
   if(kind === 'read'){
-    // показана буква -> как читается/название
+    // показана буква -> как читается/название (с ромадзи/латиницей)
     var wrong = shuffle(items.filter(function(x){ return x.ru !== w.ru; })).slice(0,3);
-    opts = shuffle([w].concat(wrong)).map(function(x){ return x.ru; });
-    answer = w.ru;
+    var optText = function(x){ return x.r ? (x.ru + ' / ' + x.r) : x.ru; };
+    opts = shuffle([w].concat(wrong)).map(optText);
+    answer = optText(w);
     prompt = alpha.lang === 'ko' ? 'Как называется буква?' : 'Как читается буква?';
+    what = alpha.lang === 'ko' ? 'буква хангыля' : 'буква';
     big = alpha.glyphs(w);
     kind = 'read2';
   }else{
@@ -209,10 +211,12 @@ function makeQuestion(alpha, last){
     opts = shuffle([w].concat(wrong2)).map(alpha.glyphs);
     answer = alpha.glyphs(w);
     prompt = alpha.lang === 'ko' ? 'Найди букву с названием' : 'Найди букву со звуком';
+    what = alpha.lang === 'ko' ? 'название буквы' : 'чтение';
     big = w.ru;
+    if(alpha.lang === 'ja' && w.r) rom = w.r;     // ромадзи под чтением
     kind = 'find';
   }
-  return {kind:kind, prompt:prompt, big:big, opts:opts, answer:answer, item:w};
+  return {kind:kind, prompt:prompt, what:what, big:big, rom:rom, opts:opts, answer:answer, item:w};
 }
 function makeQuestionOld(alpha){ /* не используется */ return null; }
 
@@ -230,18 +234,24 @@ function makeHskQuestion(){
     opts.push(q.opts[i].t);
     if(q.opts[i].ok) answer = q.opts[i].t;
   }
-  var prompt, big = null, audio = null, pin = q.pin || '';
+  var prompt, what = '', big = null, audio = null, pin = q.pin || '';
   switch(q.type){
-    case 'rt':  prompt = 'Выбери перевод иероглифа';     big = q.shown;
-                if(q.w && q.w.p) pin = q.w.p; break;
-    case 'ri':  prompt = 'Какой это иероглиф?';           big = q.shown; break;
-    case 'rs':  prompt = 'Выбери перевод предложения';    big = q.shown; break;
-    case 'rf':  prompt = 'Вставь пропущенное слово';      big = q.shown; break;
-    case 'lw':  prompt = 'Прослушай и выбери перевод';    audio = q.audio; break;
-    case 'lz':  prompt = 'Прослушай и выбери иероглиф';   audio = q.audio; break;
-    default:    prompt = 'Прослушай и выбери перевод';    audio = q.audio; break;
+    case 'rt':  prompt = 'Как переводится этот иероглиф?';  what = 'иероглиф';
+                big = q.shown; if(q.w && q.w.p) pin = q.w.p; break;
+    case 'ri':  prompt = 'Какой это иероглиф?';              what = 'перевод';
+                big = q.shown; break;
+    case 'rs':  prompt = 'Как переводится предложение?';     what = 'предложение';
+                big = q.shown; break;
+    case 'rf':  prompt = 'Какое слово пропущено?';           what = 'предложение';
+                big = q.shown; break;
+    case 'lw':  prompt = 'Прослушай и выбери перевод';       what = 'аудио';
+                audio = q.audio; break;
+    case 'lz':  prompt = 'Прослушай и выбери иероглиф';      what = 'аудио';
+                audio = q.audio; break;
+    default:    prompt = 'Прослушай и выбери перевод';       what = 'аудио';
+                audio = q.audio; break;
   }
-  return {kind:'hsk', type:q.type, prompt:prompt, big:big, pin:pin,
+  return {kind:'hsk', type:q.type, prompt:prompt, what:what, big:big, pin:pin,
           audio:audio, opts:opts, answer:answer, w:q.w, item:null};
 }
 
@@ -282,6 +292,7 @@ function renderPuzzle(){
   }
   html += '</div><div class="pz-side">' +
     '<div class="pz-prompt"></div>' +
+    '<div class="pz-what"></div>' +
     '<div class="pz-big"></div>' +
     '<div class="pz-pin"></div>' +
     '<div class="pz-opts"></div>' +
@@ -315,6 +326,8 @@ function nextQuestion(){
   var side = document.querySelector('#puzzleBoard .pz-side');
   if(!side) return;
   side.querySelector('.pz-prompt').textContent = P.q.prompt;
+  var whatEl = side.querySelector('.pz-what');
+  if(whatEl) whatEl.textContent = P.q.what || '';
   var big = side.querySelector('.pz-big');
   var pin = side.querySelector('.pz-pin');
   if(P.q.kind === 'hsk'){
@@ -328,7 +341,7 @@ function nextQuestion(){
     }
     pin.textContent = P.q.pin || '';
   }else{
-    big.textContent = P.q.big;
+    big.innerHTML = esc(P.q.big) + (P.q.rom ? '<i class="pz-rom">' + esc(P.q.rom) + '</i>' : '');
     big.className = 'pz-big' + (P.q.kind === 'read2' ? ' pz-glyph' : '');
     pin.textContent = '';
   }
@@ -441,13 +454,29 @@ function renderAlphabetMenu(){
   Object.keys(ALPHABETS).forEach(function(k){
     var a = ALPHABETS[k];
     h += '<button class="gz-card" data-alpha="' + k + '"><span class="gz-ico">' +
-      (k==='hang' ? '🇰🇷' : '🇯🇵') + '</span><b>' + esc(a.name) + '</b>' +
+      '<img src="' + a.flag + '" alt=""></span><b>' + esc(a.name) + '</b>' +
       '<small>' + esc(a.sub) + ' · ' + (a.detail || (a.items.length + ' букв')) + '</small>' +
       '<em>🎁 наград: ' + awards(st, k) + ' / 6</em></button>';
   });
   h += '</div>';
   el.innerHTML = h;
 }
+
+/* ---------------- статистика мини-игр (для экрана «Статистика») ---------------- */
+window.INWORDS_GAMES = {
+  /* возвращает строки: {ico, name, val, sub} */
+  stats: function(){
+    var st = loadState(), rows = [], lv, hsk = 0;
+    rows.push({ico:'🔤', name:'Пазлы-алфавиты · Хирагана (JP)', val:awards(st,'hira'), sub:'🎁 наград собрано'});
+    rows.push({ico:'🔤', name:'Пазлы-алфавиты · Катакана (JP)', val:awards(st,'kata'), sub:'🎁 наград собрано'});
+    rows.push({ico:'🔤', name:'Пазлы-алфавиты · Хангыль (KR)',  val:awards(st,'hang'), sub:'🎁 наград собрано'});
+    for(lv=1; lv<=6; lv++) hsk += awards(st, 'hsk'+lv);
+    rows.push({ico:'🧩', name:'Пазлы HSK · уровни 1–6 (CN)',    val:hsk, sub:'🎁 наград собрано'});
+    rows.push({ico:'🎮', name:'Партий в игровом зале всего',    val:st.parties||0, sub:'сыграно партий'});
+    /* сюда же будут добавляться: Прыжки (рекорд высоты), Змейка, Сопоставление и др. */
+    return rows;
+  }
+};
 
 /* ---------------- события ---------------- */
 document.addEventListener('click', function(e){

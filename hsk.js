@@ -722,8 +722,8 @@ function openPanel(w, an){
   h += '<div class="pw-pin">' + A.esc(w.p || '') + '</div>';
   h += '<div class="pw-ru">' + A.esc(w.r || '') + '</div>';
   h += '<div class="pw-tags"><span class="pw-tag">HSK ' + A.esc(w.l || '?') + '</span>';
-  if(w.ja) h += '<span class="pw-tag">🇯🇵 ' + A.esc(w.ja) + '</span>';
-  if(w.ko) h += '<span class="pw-tag">🇰🇷 ' + A.esc(w.ko) + '</span>';
+  if(w.ja) h += '<span class="pw-tag"><img class="pw-flag" src="flags/jp.png" alt="JP">' + A.esc(w.ja) + '</span>';
+  if(w.ko) h += '<span class="pw-tag"><img class="pw-flag" src="flags/kr.png" alt="KR">' + A.esc(w.ko) + '</span>';
   if(hskState().weak[w.n]) h += '<span class="pw-tag">💪 слабое ×' + hskState().weak[w.n] + '</span>';
   h += '</div>';
   h += '<div class="pw-speak"><button class="btn-mini" data-hsk="pspeak">🔊 Произнести</button></div>';
