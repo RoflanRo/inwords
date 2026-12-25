@@ -29,17 +29,17 @@ scp inwords-backend-v1.tar inwords@104.156.149.194:artifacts/
 # на сервере:
 podman load -i ~/artifacts/inwords-backend-v1.tar
 ```
-Новый тег на каждый релиз (сейчас `v7`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
+Новый тег на каждый релиз (сейчас `v8`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
 Перед сборкой — скопировать свежие файлы:
 `inwords\index.html`, `inwords\hsk.js` → `<deploy>\www\`, `server.py` (правится в `<deploy>\`, копия в `inwords\` для git).
 
 ## Переключение юнита (ОБЯЗАТЕЛЬНО!)
 **origin** — `/home/inwords/.config/containers/systemd/inwords-backend.container`:
-- **текущее `Image=`**: `localhost/inwords-backend:v7` (релиз 25.12.2026)
-- **прежнее значение `Image=`**: `localhost/inwords-backend:v6` (для отката; дальше `v5`…`v1`)
+- **текущее `Image=`**: `localhost/inwords-backend:v8` (релиз 25.12.2026)
+- **прежнее значение `Image=`**: `localhost/inwords-backend:v7` (для отката; дальше `v6`…`v1`)
 - `PublishPort=127.0.0.1:18828:8080` — сохранить
 ```bash
-sed -i 's|Image=localhost/inwords-backend:v6|Image=localhost/inwords-backend:v7|' \
+sed -i 's|Image=localhost/inwords-backend:v7|Image=localhost/inwords-backend:v8|' \
   ~/.config/containers/systemd/inwords-backend.container
 systemctl --user daemon-reload
 systemctl --user restart inwords-backend.service
@@ -47,13 +47,13 @@ systemctl --user status inwords-backend.service --no-pager
 ```
 **фронт** — `~/.config/systemd/user/inwords-backend.service` (ExecStart c podman run, тег в команде):
 ```bash
-sed -i 's|localhost/inwords-backend:v6|localhost/inwords-backend:v7|' ~/.config/systemd/user/inwords-backend.service
+sed -i 's|localhost/inwords-backend:v7|localhost/inwords-backend:v8|' ~/.config/systemd/user/inwords-backend.service
 systemctl --user daemon-reload && systemctl --user restart inwords-backend.service
 ```
 
 ## Проверки (обязательны все, на обоих серверах)
 ```bash
-podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v7, Up
+podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v8, Up
 curl -fsS http://127.0.0.1:18828/api/health         # {"status":"ok"}
 curl -fsS https://inwords.pawgram.art/api/health    # {"status":"ok"} (фронт)
 curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|hskbtn'
@@ -120,3 +120,17 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
   в v7 ещё «скоро» — их код в рабочей копии, будет в следующем теге.
   Накат: `sed -i s/v6/v7/g` по файлу юнита (в ssh-команде без одинарных кавычек вокруг
   выражения sed), затем `systemctl --user daemon-reload && restart`.
+- 25.12.2026: релиз `inwords-backend:v8` (коммит `82c7e0a`, задеплоено на оба сервера) —
+  игровой зал целиком: «Прыжки» (HP-полоса HSK, ответы и буквы, touch-кнопки ◀ ▲ ▶),
+  «Змейка» (сбор букв слова по порядку, D-pad, безопасный старт, проверка достижимости
+  букв, скорость 320→230 мс), «Сопоставление» (3 режима: иероглиф/пиньинь/перевод),
+  «Одень героя» (3 сцены: одежда 穿/戴, кошка, моё утро; 22 слова в пуле, выбор кликом и
+  drag&drop, озвучка на CN/JP/KR), «Маджонг-слова» (12 слов из 24 плиток, 2 слоя,
+  подсказка, перемешивание, комбо, награда-пазл); статистика по всем мини-играм
+  (алфавиты, HSK 1–6, новые игры: партии, точность, рекорды, общий топ слабых слов).
+  index.html 143726 байт, games.js 97718 байт, hsk.js 37459 байт; образ
+  `inwords-backend-v8.tar` 50286592 байт, sha256 `43941956…4dd70a`. Проверки: health ok
+  на обоих серверах и на домене, образ `inwords-backend:v8` Up, index 143726, games.js 97718,
+  TTS mp3 (`FF F3 84 C4`), в браузере на проде открываются все 7 карточек зала,
+  «Одень героя» (8 слотов, 22 слова) и «Маджонг-слова» (24 плитки).
+  Накат: `sed -i s/v7/v8/g` по файлу юнита, затем `systemctl --user daemon-reload && restart`.
