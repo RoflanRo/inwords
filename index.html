@@ -455,7 +455,7 @@
   .pz-prompt{font-size:16px; font-weight:800; color:#555; margin-bottom:4px}
   .pz-what{font-size:12.5px; font-weight:900; color:#9AA0A6; text-transform:uppercase;
     letter-spacing:.7px; text-align:center; margin-bottom:5px; min-height:15px}
-  .pz-big{font-size:64px; font-weight:900; line-height:1.15; margin-bottom:12px; text-align:center;
+  .pz-big{position:relative; font-size:64px; font-weight:900; line-height:1.15; margin-bottom:12px; text-align:center;
     background:#fff; border:3px solid var(--ink); border-radius:12px; padding:14px 10px; box-shadow:4px 4px 0 var(--ink);
     word-break:break-all}
   .pz-big .pz-rom{display:block; font-size:27px; font-weight:800; font-style:normal; color:#7C4DFF; margin-top:4px;
@@ -465,6 +465,11 @@
   .pz-big.pz-audio{display:flex; align-items:center; justify-content:center}
   .pz-speak{font-size:44px; background:none; border:none; cursor:pointer; padding:6px 24px; transition:.1s}
   .pz-speak:active{transform:scale(.9)}
+  .pz-snd{position:absolute; top:6px; right:6px; width:44px; height:44px; padding:0; display:flex; align-items:center; justify-content:center;
+    font-size:23px; line-height:1; background:#fff; border:2px solid var(--ink); border-radius:50%;
+    box-shadow:2px 2px 0 var(--ink); cursor:pointer; transition:.08s}
+  .pz-snd:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  @media (max-width:560px){ .pz-snd{width:40px; height:40px; font-size:21px} }
   .pz-pin{min-height:20px; text-align:center; font-size:15px; font-weight:700; color:#7C4DFF; margin:-6px 0 8px}
   .pz-opt.pz-opt-long{font-size:16px; line-height:1.3; padding:11px 7px}
   .pz-opts{display:grid; grid-template-columns:1fr 1fr; gap:9px}
@@ -537,6 +542,11 @@
     padding:11px 10px; font-size:16px; font-weight:800; cursor:pointer; text-align:center; line-height:1.25;
     min-height:48px; transition:.08s; font-family:inherit; overflow-wrap:anywhere}
   .mg-mitem.zh{font-size:24px; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-weight:900}
+  .mg-mitem .mt-han{display:block; line-height:1.1}
+  .mg-mitem .mt-pin{display:block; font-family:Arial,sans-serif; font-size:14px; font-weight:800; color:#7C4DFF;
+    line-height:1.15; margin-top:2px; word-break:keep-all; overflow-wrap:normal}
+  .mg-mitem.ok .mt-pin{color:inherit}
+  @media (max-width:420px){ .mg-mitem .mt-pin{font-size:12.5px} }
   .mg-mitem.ru{font-size:14px}
   .mg-mitem.sel{background:#E3F2FD; border-color:#1565C0; box-shadow:3px 3px 0 #1565C0}
   .mg-mitem.ok{background:#C8E6C9; border-color:#2E7D32; box-shadow:3px 3px 0 #2E7D32; opacity:1; cursor:default}
@@ -613,10 +623,15 @@
   .mah-board{position:relative; width:100%; aspect-ratio:2/1; background:linear-gradient(135deg,#1B5E20,#2E7D32);
     border:3px solid var(--ink); border-radius:14px; box-shadow:4px 4px 0 var(--ink); overflow:hidden}
   .mah-tile{position:absolute; width:16.666%; height:33.333%; padding:2px; background:none; border:none; cursor:pointer; font-family:inherit}
-  .mah-tile .mah-face{display:flex; align-items:center; justify-content:center; width:100%; height:100%;
-    background:#FFF8E1; border:2px solid var(--ink); border-radius:9px; font-size:clamp(20px,6vw,40px);
+  .mah-tile .mah-face{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    width:100%; height:100%; padding:1px 2px;
+    background:#FFF8E1; border:2px solid var(--ink); border-radius:9px;
     font-weight:900; color:#111; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; line-height:1;
-    transition:transform .1s, background .15s, opacity .25s; box-shadow:0 2px 0 rgba(0,0,0,.25)}
+    transition:transform .1s, background .15s, opacity .25s; box-shadow:0 2px 0 rgba(0,0,0,.25); overflow:hidden}
+  .mah-hz{font-size:clamp(21px,6vw,38px); font-weight:900; line-height:1}
+  .mah-py{font-family:Arial,sans-serif; font-size:clamp(9px,2.4vw,13px); font-weight:800; color:#7C4DFF;
+    line-height:1.05; letter-spacing:-.1px; max-width:100%; white-space:nowrap; overflow:hidden}
+  .mah-tile.mah-blocked .mah-py{color:#90A4AE}
   .mah-tile.mah-l1{z-index:3}
   .mah-tile.mah-l1 .mah-face{background:#FFFDE7; box-shadow:0 5px 0 #8D6E63, 0 6px 8px rgba(0,0,0,.35)}
   .mah-tile.mah-blocked .mah-face{background:#CFD8DC; color:#78909C; border-color:#90A4AE; box-shadow:none; cursor:default}

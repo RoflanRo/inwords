@@ -116,10 +116,20 @@ var HANGUL = [
  {g:'ㅢ', ru:'ый (ui)',      a:'Качели',            gr:'составные'}
 ];
 
+/* как показать/озвучить букву: для хангыля отдельной согласной/гласной
+   в корейском TTS звучит лучше слог с «а» (ㄱ → 가 «га», ㅏ → 아 «а») */
+var HANG_DEMO = {
+  'ㄱ':'가','ㄴ':'나','ㄷ':'다','ㄹ':'라','ㅁ':'마','ㅂ':'바','ㅅ':'사','ㅇ':'아',
+  'ㅈ':'자','ㅊ':'차','ㅋ':'카','ㅌ':'타','ㅍ':'파','ㅎ':'하',
+  'ㄲ':'까','ㄸ':'따','ㅃ':'빠','ㅆ':'싸','ㅉ':'짜',
+  'ㅏ':'아','ㅓ':'어','ㅗ':'오','ㅜ':'우','ㅡ':'으','ㅣ':'이',
+  'ㅑ':'야','ㅕ':'여','ㅛ':'요','ㅠ':'유','ㅐ':'애','ㅒ':'얘','ㅔ':'에','ㅖ':'예',
+  'ㅘ':'와','ㅙ':'왜','ㅚ':'외','ㅝ':'워','ㅞ':'웨','ㅟ':'위','ㅢ':'의'
+};
 var ALPHABETS = {
-  hira: {name:'Хирагана', sub:'японский · чтение', lang:'ja', flag:'flags/jp.png', glyphs:function(x){ return x.h; }, items:KANA},
-  kata: {name:'Катакана', sub:'японский · чтение', lang:'ja', flag:'flags/jp.png', glyphs:function(x){ return x.k; }, items:KANA},
-  hang: {name:'Хангыль',  sub:'корейский · названия букв + звук', lang:'ko', flag:'flags/kr.png', glyphs:function(x){ return x.g; }, items:HANGUL,
+  hira: {name:'Хирагана', sub:'японский · чтение', lang:'ja', flag:'flags/jp.png', glyphs:function(x){ return x.h; }, say:function(x){ return x.h; }, items:KANA},
+  kata: {name:'Катакана', sub:'японский · чтение', lang:'ja', flag:'flags/jp.png', glyphs:function(x){ return x.k; }, say:function(x){ return x.k; }, items:KANA},
+  hang: {name:'Хангыль',  sub:'корейский · названия букв + звук', lang:'ko', flag:'flags/kr.png', glyphs:function(x){ return x.g; }, say:function(x){ return HANG_DEMO[x.g] || x.g; }, items:HANGUL,
          detail:'14 согласных + 10 гласных + 5 двойных + 11 составных = 40 букв'}
 };
 
@@ -261,7 +271,8 @@ function makeQuestion(alpha, last){
     if(alpha.lang === 'ja' && w.r) rom = w.r;     // ромадзи под чтением
     kind = 'find';
   }
-  return {kind:kind, prompt:prompt, what:what, big:big, rom:rom, opts:opts, answer:answer, item:w};
+  return {kind:kind, prompt:prompt, what:what, big:big, rom:rom, opts:opts, answer:answer, item:w,
+          say:alpha.say ? alpha.say(w) : null, sayLang:alpha.lang || 'ja'};
 }
 function makeQuestionOld(alpha){ /* не используется */ return null; }
 
@@ -387,7 +398,8 @@ function nextQuestion(){
     }
     pin.textContent = P.q.pin || '';
   }else{
-    big.innerHTML = esc(P.q.big) + (P.q.rom ? '<i class="pz-rom">' + esc(P.q.rom) + '</i>' : '');
+    big.innerHTML = esc(P.q.big) + (P.q.rom ? '<i class="pz-rom">' + esc(P.q.rom) + '</i>' : '') +
+      (P.q.say ? '<button class="pz-snd" data-pz="say" aria-label="прослушать звук" title="Прослушать звук">🔊</button>' : '');
     big.className = 'pz-big' + (P.q.kind === 'read2' ? ' pz-glyph' : '');
     pin.textContent = '';
   }
@@ -538,6 +550,108 @@ var activeScr = null;
 var J = null, S = null, M = null, DR = null, MH = null, H = null;
 
 function wChars(w){ return String((w && w.h) || '').replace(/[（(][^）)]*[）)]/g, '').trim(); }
+/* ---- пиньинь: делим пиньинь слова на слоги (подсказки под иероглифами) ---- */
+var PY_SYL_SET = (function(){
+  var s = 'a o e ai ei ao ou an en ang er ' +
+    'yi ya yo ye yao you yan yin yang ying yong yu yue yuan yun ' +
+    'wu wa wo wai wei wan wen wang weng ' +
+    'ba bo bai bei bao ban ben bang beng bi bie biao bian bin bing bu ' +
+    'pa po pai pei pao pou pan pen pang peng pi pie piao pian pin ping pu ' +
+    'ma mo me mai mei mao mou man men mang meng mi mie miao miu mian min ming mu ' +
+    'fa fo fei fou fan fen fang feng fu ' +
+    'da de dai dei dao dou dan den dang deng dong di die diao diu dian ding du duo dui duan dun ' +
+    'ta te tai tao tou tan tang teng tong ti tie tiao tian ting tu tuo tui tuan tun ' +
+    'na ne nai nei nao nou nan nen nang neng nong ni nie niao niu nian nin niang ning nu nuo nuan nun nv nve ' +
+    'la le lai lei lao lou lan lang leng long li lia lie liao liu lian lin liang ling lu luo luan lun lv lve ' +
+    'ga ge gai gei gao gou gan gen gang geng gong gu gua guo guai gui guan gun guang ' +
+    'ka ke kai kao kou kan ken kang keng kong ku kua kuo kuai kui kuan kun kuang ' +
+    'ha he hai hei hao hou han hen hang heng hong hu hua huo huai hui huan hun huang ' +
+    'ji jia jie jiao jiu jian jin jiang jing jiong ju jue juan jun ' +
+    'qi qia qie qiao qiu qian qin qiang qing qiong qu que quan qun ' +
+    'xi xia xie xiao xiu xian xin xiang xing xiong xu xue xuan xun ' +
+    'zha zhe zhi zhai zhei zhao zhou zhan zhen zhang zheng zhong zhu zhua zhuo zhuai zhui zhuan zhun zhuang ' +
+    'cha che chi chai chao chou chan chen chang cheng chong chu chua chuo chuai chui chuan chun chuang ' +
+    'sha she shi shai shei shao shou shan shen shang sheng shu shua shuo shuai shui shuan shun shuang ' +
+    're ri rao rou ran ren rang reng rong ru rua ruo rui ruan run ' +
+    'za ze zi zai zei zao zou zan zen zang zeng zong zu zuo zui zuan zun ' +
+    'ca ce ci cai cao cou can cen cang ceng cong cu cuo cui cuan cun ' +
+    'sa se si sai sao sou san sen sang seng song su suo sui suan sun ' +
+    'm n ng hm hng ê';
+  var m = {};
+  s.split(' ').forEach(function(x){ if(x) m[x] = 1; });
+  return m;
+})();
+function pyNorm(s){
+  return String(s || '').toLowerCase().replace(/[üǖǘǚǜ]/g, 'v')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function pyTones(s){
+  var m = String(s || '').replace(/[üǖǘǚǜ]/g, 'v').normalize('NFD').match(/[\u0300-\u036f]/g);
+  return m ? m.length : 0;
+}
+var PY_FIX = {'西南':['xī','nán'], '原来':['yuán','lái']};
+/* пиньинь 2-сложного слова → [слог1, слог2]; null, если разделить не вышло */
+function pinSplit(p, h){
+  p = String(p || '').trim();
+  h = String(h || '').trim();
+  if(!p) return null;
+  if(PY_FIX[h]) return PY_FIX[h].slice();
+  // эрхуа: 这儿 zhèr, 哪儿 nǎr — «р» относится к первому слогу, у 儿 своего слога нет
+  if(h.length === 2 && h.charAt(1) === '儿' && !/[\s'’]/.test(p) && /r$/i.test(p) && pyTones(p) === 1){
+    return [p, ''];
+  }
+  if(/['’]/.test(p)){
+    var ap = p.replace(/’/g, "'").split("'").map(function(x){ return x.trim(); }).filter(Boolean);
+    if(ap.length === 2 && PY_SYL_SET[pyNorm(ap[0])] && PY_SYL_SET[pyNorm(ap[1])]) return ap;
+  }
+  var parts = p.split(/\s+/).filter(Boolean);
+  if(parts.length === 2) return parts;
+  var sp = p.replace(/[\s'’·]/g, '');
+  if(!sp) return null;
+  var tn = pyTones(sp), best = null, bestScore = -1e9, tie = false;
+  for(var i = 1; i < sp.length; i++){
+    var a = sp.slice(0, i), b = sp.slice(i);
+    if(!PY_SYL_SET[pyNorm(a)] || !PY_SYL_SET[pyNorm(b)]) continue;
+    var ta = pyTones(a), tb = pyTones(b), sc = 0;
+    if(tn === 2){ sc += (ta === 1 && tb === 1) ? 20 : -10; }
+    else if(tn === 1){ if(ta === 1) sc += 8; if(tb === 1) sc += 2; }
+    else { sc += 2; }
+    if(sc > bestScore){ bestScore = sc; best = [a, b]; tie = false; }
+    else if(sc === bestScore){ tie = true; }
+  }
+  if(!best || tie) return null;
+  return best;
+}
+/* карта «иероглиф → слог пиньиня» по словам раунда; неоднозначные чтения пропускаем */
+function pinMapFor(words){
+  var map = {}, amb = {};
+  for(var i = 0; i < words.length; i++){
+    var w = words[i], s = wChars(w);
+    if(!s || s.length !== 2) continue;
+    var syl = pinSplit(w.p, s);
+    if(!syl || !syl[0] || !syl[1]) continue;
+    for(var k = 0; k < 2; k++){
+      var ch = s.charAt(k), py = syl[k];
+      if(amb[ch]) continue;
+      if(map[ch] && map[ch] !== py){ amb[ch] = 1; delete map[ch]; }
+      else map[ch] = py;
+    }
+  }
+  return map;
+}
+var cnPinCache = {};
+function cnPinyin(txt){
+  txt = String(txt || '').trim();
+  if(!/[\u4e00-\u9fff]/.test(txt)) return '';
+  if(cnPinCache.hasOwnProperty(txt)) return cnPinCache[txt];
+  var p = [], out = '';
+  try{ p = A.pools(6).cum; }catch(e){}
+  for(var i = 0; i < p.length; i++){
+    if(p[i].h === txt || wChars(p[i]) === txt){ out = p[i].p || ''; break; }
+  }
+  cnPinCache[txt] = out;
+  return out;
+}
 function livesTxt(n, max){
   n = Math.max(0, n);
   return new Array(n + 1).join('♥') + new Array(Math.max(0, max - n) + 1).join('♡');
@@ -561,6 +675,32 @@ function jzWrap(ctx, text, x, y, maxW, lh, maxLines){
   }
   if(line && lines.length < maxLines) lines.push(line);
   for(i = 0; i < lines.length; i++) ctx.fillText(lines[i], x, y + i * lh);
+  return lines.length;
+}
+/* перенос текста по словам (длинные слова без пробелов режем по буквам) */
+function jzLines(ctx, text, maxW, maxLines){
+  var words = String(text).split(/\s+/).filter(Boolean), lines = [], cur = '', i, j;
+  function chars(w, first){
+    var part = first ? '' : w, out = [], k;
+    for(k = 0; k < w.length; k++){
+      var np = part + w.charAt(k);
+      if(ctx.measureText(np).width > maxW && part){ out.push(part); part = w.charAt(k); }
+      else part = np;
+    }
+    return {out: out, rest: part};
+  }
+  for(i = 0; i < words.length; i++){
+    var w = words[i], t = cur ? cur + ' ' + w : w;
+    if(ctx.measureText(t).width <= maxW){ cur = t; continue; }
+    if(cur){ lines.push(cur); cur = ''; }
+    if(ctx.measureText(w).width <= maxW){ cur = w; continue; }
+    var r = chars(w, true);
+    for(j = 0; j < r.out.length; j++) lines.push(r.out[j]);
+    cur = r.rest;
+    if(lines.length >= maxLines) break;
+  }
+  if(cur && lines.length < maxLines) lines.push(cur);
+  return lines.slice(0, maxLines);
 }
 function saveRec(key, val, better){
   var st = loadState();
@@ -597,7 +737,7 @@ function startJump(){
     '<div class="mg-fin" id="jzFin" style="display:none"></div>';
   var cv = document.getElementById('jzCv');
   J = {cv:cv, ctx:cv.getContext('2d'), W:600, H:440, px:283, py:388, vy:0,
-       onGround:true, lives:3, height:0, correct:0, wrong:0, aw:0, rowY:210,
+       onGround:true, lives:3, height:0, correct:0, wrong:0, aw:0, rowY:192,
        blocks:[], q:null, lastKind:null, pending:false, hitLock:false,
        toast:'', toastT:0, toastOk:true, over:false, raf:0, keys:{l:false, r:false}};
   jzQuestion();
@@ -623,8 +763,9 @@ function jzQuestion(){
   var bw = (J.W - 40 - gap * (n - 1)) / n;
   J.blocks = [];
   for(var i = 0; i < n; i++){
-    J.blocks.push({x:x0 + i * (bw + gap), w:bw, h:62,
-                   t:String(q.opts[i]), ok:(q.opts[i] === q.answer), state:0});
+    var txt = String(q.opts[i]);
+    J.blocks.push({x:x0 + i * (bw + gap), w:bw, h:86,
+                   t:txt, pin:cnPinyin(txt), ok:(q.opts[i] === q.answer), state:0});
   }
   if(q.audio){
     (function(a){ setTimeout(function(){ if(J && J.q === q) A.speak(a, 'cn', 'auto'); }, 250); })(q.audio);
@@ -719,45 +860,94 @@ function jzDraw(){
   ctx.textAlign = 'center';
   if(J.q){
     ctx.fillStyle = '#111';
-    ctx.font = 'bold 17px Arial, sans-serif';
-    ctx.fillText(J.q.prompt, W / 2, 26);
+    ctx.font = 'bold 25px Arial, sans-serif';
+    ctx.fillText(J.q.prompt, W / 2, 30);
     if(J.q.what){
       ctx.fillStyle = '#9AA0A6';
-      ctx.font = '900 13px Arial, sans-serif';
-      ctx.fillText(String(J.q.what).toUpperCase(), W / 2, 46);
+      ctx.font = '900 15px Arial, sans-serif';
+      ctx.fillText(String(J.q.what).toUpperCase(), W / 2, 52);
     }
+    var pinY = 162;
     if(J.q.audio){
       ctx.fillStyle = '#7C4DFF';
-      ctx.font = '900 44px Arial, sans-serif';
-      ctx.fillText('🔊', W / 2, 112);
+      ctx.font = '900 54px Arial, sans-serif';
+      ctx.fillText('🔊', W / 2, 124);
     }else if(J.q.big != null && J.q.big !== ''){
       var bigTxt = String(J.q.big) + (J.q.rom ? ' (' + J.q.rom + ')' : '');
-      var fs = bigTxt.length > 16 ? 21 : (bigTxt.length > 8 ? 30 : 44);
+      var fs = bigTxt.length > 16 ? 26 : (bigTxt.length > 8 ? 38 : 54);
       ctx.fillStyle = '#111';
       ctx.font = '900 ' + fs + 'px "Microsoft YaHei","Malgun Gothic",Arial,sans-serif';
       if(bigTxt.length > 16){
         ctx.textAlign = 'left';
-        jzWrap(ctx, bigTxt, 26, 84, W - 52, fs + 7, 3);
+        var nl = jzWrap(ctx, bigTxt, 26, 88, W - 52, fs + 7, 3);
         ctx.textAlign = 'center';
+        pinY = Math.min(182, 88 + (nl - 1) * (fs + 7) + 32);
       }else{
-        ctx.fillText(bigTxt, W / 2, 110);
+        ctx.fillText(bigTxt, W / 2, 120);
       }
     }
     if(J.q.pin){
       ctx.fillStyle = '#7C4DFF';
-      ctx.font = '700 15px Arial, sans-serif';
-      ctx.fillText(J.q.pin, W / 2, bigTxt && bigTxt.length > 16 ? 152 : 136);
+      ctx.font = '800 26px Arial, sans-serif';
+      ctx.fillText(J.q.pin, W / 2, pinY);
     }
   }
   for(i = 0; i < J.blocks.length; i++){
-    var b = J.blocks[i], y = J.rowY;
+    var b = J.blocks[i], y = J.rowY, cx = b.x + b.w / 2;
     ctx.fillStyle = b.state === 1 ? '#00E676' : (b.state === 2 ? '#FF5252' : '#fff');
     ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
     roundRect(ctx, b.x, y, b.w, b.h, 10);
     ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#111';
-    ctx.font = (b.t.length > 16 ? '800 13.5px' : '800 15px') + ' Arial, sans-serif';
-    jzWrap(ctx, b.t, b.x + b.w / 2, y + 24, b.w - 14, 17, 3);
+    if(b.pin){
+      // иероглифы + пиньинь под ними (длинный текст/пиньинь уменьшаем, чтобы влезло в плитку)
+      var hfs = b.t.length <= 2 ? 38 : (b.t.length <= 4 ? 28 : 22);
+      ctx.fillStyle = '#111';
+      ctx.font = '900 ' + hfs + 'px "Microsoft YaHei","Malgun Gothic",Arial,sans-serif';
+      while(hfs > 14 && ctx.measureText(b.t).width > b.w - 12){
+        hfs--; ctx.font = '900 ' + hfs + 'px "Microsoft YaHei","Malgun Gothic",Arial,sans-serif';
+      }
+      ctx.fillText(b.t, cx, y + 43 - Math.max(0, (38 - hfs) * 0.25));
+      ctx.fillStyle = '#7C4DFF';
+      var pfs = 22;
+      ctx.font = '800 ' + pfs + 'px Arial, sans-serif';
+      while(pfs > 12 && ctx.measureText(b.pin).width > b.w - 10){
+        pfs--; ctx.font = '800 ' + pfs + 'px Arial, sans-serif';
+      }
+      ctx.fillText(b.pin, cx, y + 73);
+    }else{
+      var maxW = b.w - 12;
+      var bfs = b.t.length > 16 ? 18 : 25;
+      var words = b.t.split(/\s+/).filter(Boolean);
+      // подбираем кегль так, чтобы обычные слова (до 11 букв) не рвались посреди слова
+      for(;;){
+        ctx.font = '800 ' + bfs + 'px Arial, sans-serif';
+        var longW = 0;
+        for(var wi = 0; wi < words.length; wi++){
+          if(words[wi].length > 11) continue;
+          var wd = ctx.measureText(words[wi]).width;
+          if(wd > longW) longW = wd;
+        }
+        if(longW <= maxW || bfs <= 13) break;
+        bfs -= 1;
+      }
+      var blh = bfs + (bfs > 21 ? 4 : 3), lines, maxL;
+      for(;;){
+        blh = bfs + (bfs > 21 ? 4 : 3);
+        maxL = Math.min(5, Math.max(1, Math.floor((b.h - 8 - bfs * 1.05) / blh) + 1));
+        ctx.font = '800 ' + bfs + 'px Arial, sans-serif';
+        lines = jzLines(ctx, b.t, maxW, 99);
+        if(lines.length <= maxL && (lines.length <= 2 || bfs <= 21)) break;
+        if(bfs <= 11) break;
+        bfs -= 1;
+      }
+      blh = bfs + (bfs > 21 ? 4 : 3);
+      maxL = Math.min(5, Math.max(1, Math.floor((b.h - 8 - bfs * 1.05) / blh) + 1));
+      lines = lines.slice(0, maxL);
+      ctx.fillStyle = '#111';
+      ctx.font = '800 ' + bfs + 'px Arial, sans-serif';
+      var sy = y + b.h / 2 - (lines.length - 1) * blh / 2 + bfs * 0.36;
+      for(var li = 0; li < lines.length; li++) ctx.fillText(lines[li], cx, sy + li * blh);
+    }
   }
   var px = J.px, py = J.py;
   ctx.fillStyle = '#FFCA28'; ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
@@ -1084,22 +1274,27 @@ function mtStyle(i){
   var c = MT_COLORS[i % MT_COLORS.length];
   return ' style="background:' + c.bg + ';border-color:' + c.bd + ';box-shadow:3px 3px 0 ' + c.bd + ';color:' + c.tx + '"';
 }
+function mtHanHtml(w){
+  var s = wChars(w), py = w.p || '';
+  return '<span class="mt-han">' + esc(s) + '</span>' +
+    (py ? '<span class="mt-pin">' + esc(py) + '</span>' : '');
+}
 function mtPaint(){
   var el = document.getElementById('mtBody');
   if(!el || !M) return;
   var left = '', right = '', i, k;
   for(i = 0; i < 6; i++){
     var w = M.words[i];
-    var lt = M.mode === 'h2r' ? wChars(w) : (M.mode === 'p2r' ? (w.p || wChars(w)) : w.r);
+    var lt = M.mode === 'h2r' ? mtHanHtml(w) : (M.mode === 'p2r' ? esc(w.p || wChars(w)) : esc(w.r));
     left += '<button class="mg-mitem' + (M.mode !== 'r2h' ? ' zh' : ' ru') +
       (M.done[i] ? ' ok' : (M.sel === i ? ' sel' : '')) + '"' + (M.done[i] ? mtStyle(i) : '') +
-      ' data-mt-l="' + i + '">' + esc(lt) + '</button>';
+      ' data-mt-l="' + i + '">' + lt + '</button>';
   }
   for(k = 0; k < 6; k++){
     i = M.rorder[k];
     right += '<button class="mg-mitem' + (M.mode === 'r2h' ? ' zh' : '') + (M.done[i] ? ' ok' : '') + '"' +
       (M.done[i] ? mtStyle(i) : '') +
-      ' data-mt-r="' + i + '">' + esc(M.mode === 'r2h' ? wChars(M.words[i]) : M.words[i].r) + '</button>';
+      ' data-mt-r="' + i + '">' + (M.mode === 'r2h' ? mtHanHtml(M.words[i]) : esc(M.words[i].r)) + '</button>';
   }
   el.innerHTML = '<div class="mg-mgrid">' + left + '</div><div class="mg-mgrid">' + right + '</div>';
   var mv = document.getElementById('mtMoves'), dn = document.getElementById('mtDone');
@@ -1530,7 +1725,9 @@ function mahRepaintBoard(){
     var cls = 'mah-tile mah-l' + t.layer + (mahFree(t) ? ' mah-free' : ' mah-blocked') +
       (MH.sel.indexOf(t.id) >= 0 ? ' mah-sel' : '');
     h += '<button class="' + cls + '" data-mah-tile="' + t.id + '" style="left:' + (t.col / 6 * 100) + '%;top:' + (t.row / 3 * 100) + '%">' +
-      '<span class="mah-face">' + esc(t.ch) + '</span></button>';
+      '<span class="mah-face"><span class="mah-hz">' + esc(t.ch) + '</span>' +
+      (MH.pinMap && MH.pinMap[t.ch] ? '<span class="mah-py">' + esc(MH.pinMap[t.ch]) + '</span>' : '') +
+      '</span></button>';
   }
   el.innerHTML = h;
 }
@@ -1587,7 +1784,7 @@ function startMah(){
   }
   var dict = {}, wordDefs = [];
   for(i = 0; i < words.length; i++){ dict[words[i].h] = words[i]; }
-  MH = {words:words, dict:dict, tiles:tiles, sel:[], alive:tiles.length, solved:{}, unblock:false,
+  MH = {words:words, dict:dict, tiles:tiles, pinMap:pinMapFor(words), sel:[], alive:tiles.length, solved:{}, unblock:false,
         ok:0, bad:0, moves:0, hints:0, shuffles:0, combo:0, maxCombo:0, score:0,
         over:false, t0:Date.now(), timer:0};
   body.innerHTML =
@@ -1596,6 +1793,7 @@ function startMah(){
     '<div class="mg-stat">⭐ <b id="mahScore">0</b> · ⏱ <span id="mahTime">0:00</span></div></div>' +
     '<div class="mg-note">Найди на столе иероглифы для слов из списка и нажми их <b>по порядку</b>: ' +
     'например <b>睡</b>, затем <b>觉</b> — получится <b>睡觉</b> (спать). ' +
+    'Под иероглифами — подсказка-пиньинь, как он читается. ' +
     'Нажимать можно только <b>свободные</b> плитки — крайние в ряду и верхние.</div>' +
     '<div class="mah-goals" id="mahGoals"></div>' +
     '<div class="mah-wrap"><div class="mah-board" id="mahBoard"></div></div>' +
@@ -1666,7 +1864,9 @@ function mahHint(){
   var pair = mahFindPair();
   if(!pair){ mahShuffle(true); return; }
   MH.hints++;
-  mahToast('Подсказка: сначала «' + pair[0].ch + '», затем «' + pair[1].ch + '» = ' + (MH.dict[pair[0].ch + pair[1].ch] || {}).r);
+  var pA = (MH.pinMap && MH.pinMap[pair[0].ch]) || '', pB = (MH.pinMap && MH.pinMap[pair[1].ch]) || '';
+  mahToast('Подсказка: сначала «' + pair[0].ch + (pA ? ' (' + pA + ')' : '') + '», затем «' +
+    pair[1].ch + (pB ? ' (' + pB + ')' : '') + '» = ' + (MH.dict[pair[0].ch + pair[1].ch] || {}).r);
   var els = [document.querySelector('[data-mah-tile="' + pair[0].id + '"]'),
              document.querySelector('[data-mah-tile="' + pair[1].id + '"]')];
   for(var i = 0; i < 2; i++) if(els[i]) els[i].classList.add('mah-hint');
@@ -2087,6 +2287,8 @@ document.addEventListener('click', function(e){
       if(P){ if(P.mode === 'hsk') startHskPuzzle(P.lv); else startPuzzle(P.key); }
     }else if(w === 'speak'){
       if(P && P.q && P.q.audio) A.speak(P.q.audio, 'cn');
+    }else if(w === 'say'){
+      if(P && P.q && P.q.say) A.speak(P.q.say, P.q.sayLang || 'ja');
     }
     return;
   }

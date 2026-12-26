@@ -29,18 +29,18 @@ scp inwords-backend-v1.tar inwords@104.156.149.194:artifacts/
 # на сервере:
 podman load -i ~/artifacts/inwords-backend-v1.tar
 ```
-Новый тег на каждый релиз (сейчас `v9`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
+Новый тег на каждый релиз (сейчас `v10`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
 Перед сборкой — скопировать свежие файлы: `inwords-deploy\stage.ps1` копирует
 `index.html, data.js, wordwork.js, logo.png, hsk.js, games.js, flags/*` и `server.py`
-из рабочей копии в `<deploy>\www\` и патчит `build-image.ps1` (`v8`→`v9`).
+из рабочей копии в `<deploy>\www\` и патчит `build-image.ps1` (`v9`→`v10`).
 
 ## Переключение юнита (ОБЯЗАТЕЛЬНО!)
 **origin** — `/home/inwords/.config/containers/systemd/inwords-backend.container`:
-- **текущее `Image=`**: `localhost/inwords-backend:v9` (релиз 25.12.2026)
-- **прежнее значение `Image=`**: `localhost/inwords-backend:v8` (для отката; дальше `v7`…`v1`)
+- **текущее `Image=`**: `localhost/inwords-backend:v10` (релиз 26.12.2026)
+- **прежнее значение `Image=`**: `localhost/inwords-backend:v9` (для отката; дальше `v8`…`v1`)
 - `PublishPort=127.0.0.1:18828:8080` — сохранить
 ```bash
-sed -i 's|Image=localhost/inwords-backend:v8|Image=localhost/inwords-backend:v9|' \
+sed -i 's|Image=localhost/inwords-backend:v9|Image=localhost/inwords-backend:v10|' \
   ~/.config/containers/systemd/inwords-backend.container
 systemctl --user daemon-reload
 systemctl --user restart inwords-backend.service
@@ -48,13 +48,13 @@ systemctl --user status inwords-backend.service --no-pager
 ```
 **фронт** — `~/.config/systemd/user/inwords-backend.service` (ExecStart c podman run, тег в команде):
 ```bash
-sed -i 's|localhost/inwords-backend:v8|localhost/inwords-backend:v9|' ~/.config/systemd/user/inwords-backend.service
+sed -i 's|localhost/inwords-backend:v9|localhost/inwords-backend:v10|' ~/.config/systemd/user/inwords-backend.service
 systemctl --user daemon-reload && systemctl --user restart inwords-backend.service
 ```
 
 ## Проверки (обязательны все, на обоих серверах)
 ```bash
-podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v9, Up
+podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v10, Up
 curl -fsS http://127.0.0.1:18828/api/health         # {"status":"ok"}
 curl -fsS https://inwords.pawgram.art/api/health    # {"status":"ok"} (фронт)
 curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|hskbtn'
@@ -62,13 +62,14 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
 ```
 Важно: `/api/health` отвечает 200 и у демо — главная страница **обязана** содержать
 `<title>InWords`, `hskbtn` и `logo.png`, иначе это не наш образ.
-Признак кода с фиксами: в index.html есть `.hsk-hl`, `ttsSplit` и `.th-hole`, в hsk.js — `function wlv`,
-в games.js — `MT_COLORS` и `function thPickTopics`.
+Признак кода с фиксами: в index.html есть `.hsk-hl`, `ttsSplit`, `.th-hole`, `.pz-snd`, `.mt-pin`
+и `.mah-py`, в hsk.js — `function wlv`, в games.js — `MT_COLORS`, `function thPickTopics`,
+`HANG_DEMO`, `pinMapFor` и `cnPinyin`.
 Проверка TTS: `curl -fsS 'http://127.0.0.1:18828/api/tts?text=%E5%85%B3%E4%B8%8A&lang=zh-CN' | head -c 4 | od -c`
 → байты вида `377 363 204 304` (mp3 frame, а не HTML).
 
 ## Откат
-Вернуть предыдущий тег (`localhost/inwords-backend:v8`, ещё раньше `v7` и `localhost/inwords-demo:v1`),
+Вернуть предыдущий тег (`localhost/inwords-backend:v9`, ещё раньше `v8` и `localhost/inwords-demo:v1`),
 затем `daemon-reload` + `restart`.
 При ошибке: `journalctl --user -u inwords-backend.service -n 50 --no-pager`.
 
@@ -160,3 +161,25 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
   домене, index 153347, games.js 111759, TTS mp3 (`FF F3 84 C4`), в браузере на проде
   8 карточек зала, «Лунки тем» (6 лунок, 18 слов), озвучка с прода доигрывает до `ended`.
   Накат: `sed -i s/v8/v9/g` по файлу юнита, затем `systemctl --user daemon-reload && restart`.
+- 26.12.2026: релиз `inwords-backend:v10` (задеплоено на оба сервера) — пиньинь под
+  иероглифами в «Сопоставлении» (режимы h2r/r2h, `.mt-han` + `.mt-pin`, цвет пары
+  наследуется; в p2r пиньинь уже слева), «Маджонге-слова» (на плитках `.mah-hz`/`.mah-py`
+  и в подсказке «经 (jīng)»: слоги из `w.p` через `pinMapFor`/`pinSplit`, неоднозначные
+  чтения пропускаются, `PY_FIX` для 西南/原来) и «Прыжках» (крупные шрифты: prompt 25px,
+  блоки 25px, ханьцзы 38px + пиньинь 22px, big 26/38/54px; автоподбор кегля блока и
+  пиньиня по ширине, перенос по словам `jzLines` с безопасным разрывом длинных слов).
+  Кнопка озвучки 🔊 (`.pz-snd`) в пазлах-алфавитах (хирагана, катакана, хангыль):
+  `ALPHABETS[k].say`, `HANG_DEMO` (отдельные чамо → слог с «а»), звук через `/api/tts`
+  для обоих типов вопросов (`sayLang`). index.html 154560 байт, games.js 122141 байт,
+  hsk.js 37467 байт, server.py 6104 байт; образ `inwords-backend-v10.tar` 50324992 байт,
+  sha256 `d6ad6018…4de7f9e`, слой `c6824f0b…958ed4`. Перед переключением v10 проверен
+  тест-контейнером на порту 18829 (health ok, index 154560, games.js 122141, маркеры
+  `pz-snd/mt-pin/mah-py` и `HANG_DEMO/pinMapFor/cnPinyin/jzLines`, TTS `fff384c4` для
+  zh-CN, ja-JP и ko-KR). После наката оба сервера и домен отдают v10; в браузере на
+  проде открываются «Сопоставление», «Маджонг» (24 плитки с пиньинем), «Прыжки»,
+  алфавит (кнопка озвучки). Локально проверены: пиньинь в «Сопоставлении» (6 подписей
+  в h2r/r2h, порядок правых вариантов не меняется), «Маджонг» (пиньинь на плитках и в
+  подсказке, без overflow на 320/380px), «Прыжки» (крупные шрифты, пиньинь, текст в
+  пределах блоков, hit-тест: верный +10 м и рост, неверный −жизнь), алфавиты
+  (хира や→ja-JP, ката ネ→ja-JP, хангыль 이 (ㅣ)→ko-KR).
+  Накат: `sed -i s/v9/v10/g` по файлу юнита, затем `systemctl --user daemon-reload && restart`.
