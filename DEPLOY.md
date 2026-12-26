@@ -29,18 +29,18 @@ scp inwords-backend-v1.tar inwords@104.156.149.194:artifacts/
 # на сервере:
 podman load -i ~/artifacts/inwords-backend-v1.tar
 ```
-Новый тег на каждый релиз (сейчас `v10`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
+Новый тег на каждый релиз (сейчас `v11`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
 Перед сборкой — скопировать свежие файлы: `inwords-deploy\stage.ps1` копирует
 `index.html, data.js, wordwork.js, logo.png, hsk.js, games.js, flags/*` и `server.py`
-из рабочей копии в `<deploy>\www\` и патчит `build-image.ps1` (`v9`→`v10`).
+из рабочей копии в `<deploy>\www\` и патчит `build-image.ps1` (`v10`→`v11`).
 
 ## Переключение юнита (ОБЯЗАТЕЛЬНО!)
 **origin** — `/home/inwords/.config/containers/systemd/inwords-backend.container`:
-- **текущее `Image=`**: `localhost/inwords-backend:v10` (релиз 26.12.2026)
-- **прежнее значение `Image=`**: `localhost/inwords-backend:v9` (для отката; дальше `v8`…`v1`)
+- **текущее `Image=`**: `localhost/inwords-backend:v11` (релиз 26.12.2026)
+- **прежнее значение `Image=`**: `localhost/inwords-backend:v10` (для отката; дальше `v9`…`v1`)
 - `PublishPort=127.0.0.1:18828:8080` — сохранить
 ```bash
-sed -i 's|Image=localhost/inwords-backend:v9|Image=localhost/inwords-backend:v10|' \
+sed -i 's|Image=localhost/inwords-backend:v10|Image=localhost/inwords-backend:v11|' \
   ~/.config/containers/systemd/inwords-backend.container
 systemctl --user daemon-reload
 systemctl --user restart inwords-backend.service
@@ -48,13 +48,13 @@ systemctl --user status inwords-backend.service --no-pager
 ```
 **фронт** — `~/.config/systemd/user/inwords-backend.service` (ExecStart c podman run, тег в команде):
 ```bash
-sed -i 's|localhost/inwords-backend:v9|localhost/inwords-backend:v10|' ~/.config/systemd/user/inwords-backend.service
+sed -i 's|localhost/inwords-backend:v10|localhost/inwords-backend:v11|' ~/.config/systemd/user/inwords-backend.service
 systemctl --user daemon-reload && systemctl --user restart inwords-backend.service
 ```
 
 ## Проверки (обязательны все, на обоих серверах)
 ```bash
-podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v10, Up
+podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v11, Up
 curl -fsS http://127.0.0.1:18828/api/health         # {"status":"ok"}
 curl -fsS https://inwords.pawgram.art/api/health    # {"status":"ok"} (фронт)
 curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|hskbtn'
@@ -62,14 +62,14 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
 ```
 Важно: `/api/health` отвечает 200 и у демо — главная страница **обязана** содержать
 `<title>InWords`, `hskbtn` и `logo.png`, иначе это не наш образ.
-Признак кода с фиксами: в index.html есть `.hsk-hl`, `ttsSplit`, `.th-hole`, `.pz-snd`, `.mt-pin`
-и `.mah-py`, в hsk.js — `function wlv`, в games.js — `MT_COLORS`, `function thPickTopics`,
-`HANG_DEMO`, `pinMapFor` и `cnPinyin`.
+Признак кода с фиксами: в index.html есть `.hsk-hl`, `ttsSplit`, `.th-setup`, `.fg-grid`, `.fg-cell`,
+`.pz-snd`, `.mt-pin` и `.mah-py`, в hsk.js — `function wlv`, в games.js — `MT_COLORS`,
+`function thCandidates`, `function fgClickCell`, `HANG_DEMO`, `pinMapFor` и `cnPinyin`.
 Проверка TTS: `curl -fsS 'http://127.0.0.1:18828/api/tts?text=%E5%85%B3%E4%B8%8A&lang=zh-CN' | head -c 4 | od -c`
 → байты вида `377 363 204 304` (mp3 frame, а не HTML).
 
 ## Откат
-Вернуть предыдущий тег (`localhost/inwords-backend:v9`, ещё раньше `v8` и `localhost/inwords-demo:v1`),
+Вернуть предыдущий тег (`localhost/inwords-backend:v10`, ещё раньше `v9`…`v1` и `localhost/inwords-demo:v1`),
 затем `daemon-reload` + `restart`.
 При ошибке: `journalctl --user -u inwords-backend.service -n 50 --no-pager`.
 
@@ -183,3 +183,37 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
   пределах блоков, hit-тест: верный +10 м и рост, неверный −жизнь), алфавиты
   (хира や→ja-JP, ката ネ→ja-JP, хангыль 이 (ㅣ)→ko-KR).
   Накат: `sed -i s/v9/v10/g` по файлу юнита, затем `systemctl --user daemon-reload && restart`.
+- 26.12.2026: релиз `inwords-backend:v11` (задеплоено на оба сервера) — «Сопоставление»
+  в игровом зале: китайская сторона всегда показывает «иероглиф + пиньинь под ним»
+  (`.mt-han` + `.mt-pin`), режим «только пиньинь слева» (`p2r`) удалён; остались
+  `h2r` (CN слева) и `r2h` (CN справа), обновлены подсказка `#mtWhat` и карточка меню
+  (главное «Сопоставление» в index.html не менялось). «Лунки тем»: темы берутся из всего
+  словаря `D.topics` (229 тем, русское имя — последний сегмент заголовка, эмодзи по
+  ключевым словам + fallback-палитра), слова без дублей между темами, 1–4 иероглифа,
+  перевод до 30 символов. Экран настройки `thSetup`: выбор 3/5/10/15/20/25 слов на тему
+  (дефолт 5, `st.thNeed`), инфо «6 тем × N = 6N слов · подходит K из 229»
+  (3 — 215, 5 — 199, 10 — 146, 15 — 92, 20 — 56, 25 — 29 тем). В игре: кнопка `⚙ N слов`
+  в шапке, статус-строка (очки, N/total, серия), 6 лунок сеткой (3 колонки на десктопе,
+  2 на ≤560px), прокручиваемая куча слов `#thPile` (`max-height:min(56vh,560px)`,
+  сохранение scrollTop), чипы слов в лунках, 4-символьные слова мельче. Новая мини-игра
+  «Сетка иероглифов» (CN): слово на русском + слоты, сетка 10×10 (ровно нужные экземпляры
+  целевых иероглифов + дистракторы из пула HSK 1–4: 1343 слова, 1200 иероглифов),
+  выбор в любом порядке, 10 слов, 3 жизни, +10 за иероглиф, +15 за слово без ошибок,
+  ошибка −жизнь и `markWeak`, после ошибки подсказка с пиньинем оставшихся слогов,
+  озвучка слова, финал: рекорд `grid`, +1 награда за пройденную партию, статистика `gs`,
+  слабые слова, «Ещё партия»/«В меню»; карточка в меню, экран `scr-grid`, `stopGrid`
+  в `A.show`, строка в статистике, обновлена подпись кнопки зала. index.html 159845 байт,
+  games.js 144222 байт, hsk.js 37467 байт, server.py 6104 байт; образ
+  `inwords-backend-v11.tar` 50352640 байт, sha256 `ef43e01c…90dbb54`, слой
+  `c6b3b212…0407bd3`. Перед переключением проверен тест-контейнером на порту 18829
+  на обоих серверах (health ok, index 159845, games.js 144222, маркеры `th-setup/fg-grid/
+  Сетка иероглифов` и `thCandidates/fgClickCell/mtHanHtml`, TTS `fff384c4` для zh-CN,
+  ja-JP и ko-KR). После наката оба сервера и домен отдают v11; в браузере на проде
+  9 карточек зала, «Сопоставление» (CN слева — 6/6 `.mt-han`+`.mt-pin`, CN справа —
+  18/18), «Лунки тем» (настройка 3/5/10/15/20/25, 10 → 60 слов, 6 лунок, 60 карточек),
+  «Сетка иероглифов» (100 клеток, ошибка −жизнь и подсказка `cuò wù`). Локально также
+  проверены полные партии «Лунок» (25 слов × 6 тем = 150, скролл кучи сохраняется,
+  ошибка −5 и подсказка темы, финал с рекордом и наградой), «Сетки» (сбор слов в обратном
+  порядке, проигрыш при 0 жизнях, победа 370 очков и награда, рекорд, статистика) и
+  iframe 320/380px без горизонтального скролла. Накат: `sed -i s/v10/v11/g` по файлу
+  юнита, затем `systemctl --user daemon-reload && restart`.
