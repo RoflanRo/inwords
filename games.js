@@ -211,14 +211,16 @@ var LEARN_MAIN = {
   ja: ['cards','quiz','dictation','match','amatch','classifier','write'],
   ko: ['cards','quiz','dictation','match','amatch','classifier','write']
 };
-var LEARN_EXTRA_CN = ['jump','snake','gmatch','dress','mah','holes','grid','hskpz'];
+var LEARN_EXTRA_CN = ['jump','snake','gmatch','dress','mah','holes','grid','hskpz','dlg','det','ear','boss'];
 var LEARN_MODE_META = {
   cards:['🃏','Карточки'], quiz:['❓','Викторина'], sentence:['🔍','В предложении'],
   dictation:['🎧','Диктовка'], match:['🔗','Сопоставление'], amatch:['🔊','Аудио-викторина'],
   classifier:['🏷','Классификатор'], write:['✍️','Написание'], wordwork:['🧩','Со словом'],
   jump:['🏃','Прыжки'], snake:['🐍','Змейка'], gmatch:['🔗','Сопоставление (зал)'],
   dress:['👕','Одень героя'], mah:['🀄','Маджонг-слова'], holes:['🕳️','Лунки тем'],
-  grid:['🔎','Сетка иероглифов'], hskpz:['🧩','Пазлы HSK']
+  grid:['🔎','Сетка иероглифов'], hskpz:['🧩','Пазлы HSK'],
+  dlg:['💬','Диалог-квест'], det:['🕵️','Детектив'], boss:['👹','Карточки-боссы'],
+  ear:['👂','Аудирование-реакция']
 };
 var learnByN = null;
 function learnWordByN(n){
@@ -267,7 +269,8 @@ function learnInfo(lang, ref, meta){
 var learnSetsCache = null;
 function learnSets(){
   if(learnSetsCache) return learnSetsCache;
-  var S = {gmatch:{}, snake:{}, mah:{}, jump:{}, grid:{}, holes:{}, hskpz:{}, dress:{cn:{}, ja:{}, ko:{}}};
+  var S = {gmatch:{}, snake:{}, mah:{}, jump:{}, grid:{}, holes:{}, hskpz:{}, dlg:{}, det:{}, ear:{},
+           boss:{cn:{}, ja:{}, ko:{}}, dress:{cn:{}, ja:{}, ko:{}}};
   var i, w, s, arr;
   try{
     arr = A.pools(2).cum;
@@ -279,12 +282,40 @@ function learnSets(){
       if(s.length === 2 && s === String(w.h || '').trim() && w.p) S.mah[s] = 1;
     }
     arr = A.pools(3).cum;
-    for(i = 0; i < arr.length; i++){ s = wChars(arr[i]); if(s) S.jump[s] = 1; }
+    for(i = 0; i < arr.length; i++){
+      w = arr[i]; s = wChars(w);
+      if(s){ S.jump[s] = 1; S.ear[s] = 1; }
+    }
     arr = A.pools(6).cum;
-    for(i = 0; i < arr.length; i++){ s = wChars(arr[i]); if(s) S.hskpz[s] = 1; }
+    for(i = 0; i < arr.length; i++){
+      w = arr[i]; s = wChars(w);
+      if(s){ S.hskpz[s] = 1; S.boss.cn[s] = 1; }
+      for(var bl = 0; bl < 2; bl++){
+        var blang = bl === 0 ? 'ja' : 'ko';
+        var binfo = learnInfo(blang, w);
+        if(binfo.text) S.boss[blang][binfo.text] = 1;
+      }
+    }
   }catch(e){}
   arr = fgWordPool();
   for(i = 0; i < arr.length; i++){ s = wChars(arr[i]); if(s) S.grid[s] = 1; }
+  // «Диалог-квест» и «Детектив»: целевые слова из сценариев
+  try{
+    for(i = 0; i < DLG_QUEST.scenes.length; i++){
+      var dts = DLG_QUEST.scenes[i].turns || [];
+      for(var dti = 0; dti < dts.length; dti++){
+        w = wordByText(dts[dti].w); s = w ? wChars(w) : '';
+        if(s) S.dlg[s] = 1;
+      }
+    }
+    for(i = 0; i < DET_CASES.length; i++){
+      var dtp = DET_CASES[i].places || [];
+      for(var dpi = 0; dpi < dtp.length; dpi++){
+        w = wordByText(dtp[dpi].w); s = w ? wChars(w) : '';
+        if(s) S.det[s] = 1;
+      }
+    }
+  }catch(e){}
   // «Лунки тем»: слово доступно, если при каком-то числе слов на тему оно попадает в темы-кандидаты
   try{
     for(var ni = 0; ni < TH_NEED_OPTS.length; ni++){
@@ -317,9 +348,13 @@ function learnReq(lang, text){
     for(var i = 0; i < LEARN_EXTRA_CN.length; i++){
       var m = LEARN_EXTRA_CN[i];
       if(m === 'dress'){ if(S.dress.cn[text]) out.push('dress'); }
+      else if(m === 'boss'){ if(S.boss && S.boss.cn && S.boss.cn[text]) out.push('boss'); }
       else if(S[m] && S[m][text]) out.push(m);
     }
-  }else if(S.dress[lang] && S.dress[lang][text]) out.push('dress');
+  }else{
+    if(S.dress[lang] && S.dress[lang][text]) out.push('dress');
+    if(S.boss && S.boss[lang] && S.boss[lang][text]) out.push('boss');
+  }
   return out;
 }
 function learnEntryDoneModes(e){
@@ -794,6 +829,18 @@ function renderGamesMenu(){
     '<button class="gz-card" data-gz="grid"><span class="gz-ico">🔎</span>' +
     '<b>Сетка иероглифов</b><small>найди в сетке 10×10 все иероглифы русского слова</small>' +
     '<em>🏆 рекорд: ' + (rec.grid ? rec.grid + ' очков' : '—') + ' · 🎁 наград: ' + awards(st, 'grid') + '</em></button>' +
+    '<button class="gz-card" data-gz="dlg"><span class="gz-ico">💬</span>' +
+    '<b>Диалог-квест</b><small>первая поездка в Китай: 5 локаций, выбирай верную реплику в диалоге</small>' +
+    '<em>🏆 рекорд: ' + (rec.dlg ? rec.dlg + ' очков' : '—') + ' · 🎁 наград: ' + awards(st, 'dlg') + '</em></button>' +
+    '<button class="gz-card" data-gz="det"><span class="gz-ico">🕵️</span>' +
+    '<b>Детектив</b><small>визуальная новелла: читай китайские улики и раскрой дело</small>' +
+    '<em>🎁 дел раскрыто: ' + detAwards(st) + ' из ' + DET_CASES.length + '</em></button>' +
+    '<button class="gz-card" data-gz="boss"><span class="gz-ico">👹</span>' +
+    '<b>Карточки-боссы</b><small>интервальные повторения как рейд: 6 боссов HSK 1–6, колода из 10 карточек</small>' +
+    '<em>🏆 рекорд: ' + (rec.boss ? rec.boss + ' очков' : '—') + ' · ⚔️ побед: ' + (function(){ var n = 0; for(var bi = 0; bi < BOSSES.length; bi++) if(awards(st, 'boss' + BOSSES[bi].id)) n++; return n; })() + '/' + BOSSES.length + '</em></button>' +
+    '<button class="gz-card" data-gz="ear"><span class="gz-ico">👂</span>' +
+    '<b>Аудирование-реакция</b><small>слышишь слово — быстро открываешь нужную из трёх дверей</small>' +
+    '<em>🏆 рекорд: ' + (rec.ear ? rec.ear + ' очков' : '—') + ' · 🎁 наград: ' + awards(st, 'ear') + '</em></button>' +
     '</div>';
   el.innerHTML = h;
 }
@@ -3176,6 +3223,1236 @@ function fgFinish(win){
   fanfare();
 }
 
+/* ================= ДИАЛОГ-КВЕСТ =================
+   Симулятор поездки: 5 локаций, в каждой гид/продавец/полицейский говорят
+   по-китайски, а игрок выбирает подходящую реплику из трёх вариантов.
+   Верный ответ с первой попытки +10, после ошибки +4; ошибка отнимает ♥.
+   За пройденную локацию возвращается +1 ♥ (до 3). */
+var DLG_QUEST = {
+  title: 'Первая поездка в Китай',
+  scenes: [
+    {id:'airport', emoji:'🛬', name:'Аэропорт', zh:'机场', npc:'司机', npcPy:'sījī', npcRu:'водитель такси', npcEmoji:'🚕', turns:[
+      {npc:'你好！你要去哪儿？', py:'Nǐ hǎo! Nǐ yào qù nǎr?', ru:'Здравствуйте! Куда вам нужно?', w:'酒店', opts:[
+        {zh:'我要去酒店。', py:'Wǒ yào qù jiǔdiàn.', ru:'Мне нужно в отель.', ok:true, fb:'Отлично! Садитесь, пожалуйста.'},
+        {zh:'我要去中国。', py:'Wǒ yào qù Zhōngguó.', ru:'Мне нужно в Китай.', fb:'Ты уже в Китае! Скажи точнее, куда именно.'},
+        {zh:'我不想去。', py:'Wǒ bù xiǎng qù.', ru:'Я не хочу никуда ехать.', fb:'Тогда зачем тебе такси?'}
+      ]},
+      {npc:'好的。你的酒店叫什么名字？', py:'Hǎo de. Nǐ de jiǔdiàn jiào shénme míngzi?', ru:'Хорошо. Как называется твой отель?', w:'名字', opts:[
+        {zh:'叫“月亮酒店”。', py:'Jiào “Yuèliang Jiǔdiàn”.', ru:'Называется «Лунный отель».', ok:true, fb:'«Лунный отель»? Знаю, это в центре!'},
+        {zh:'我喜欢中国菜。', py:'Wǒ xǐhuan Zhōngguó cài.', ru:'Я люблю китайскую кухню.', fb:'Водитель спросил название отеля, а не про еду.'},
+        {zh:'我今年二十岁。', py:'Wǒ jīnnián èrshí suì.', ru:'Мне в этом году двадцать лет.', fb:'Это ответ на вопрос «Сколько тебе лет?».'}
+      ]},
+      {npc:'好的，二十分钟到。', py:'Hǎo de, èrshí fēnzhōng dào.', ru:'Хорошо, доедем за двадцать минут.', w:'谢谢', opts:[
+        {zh:'太好了，谢谢！', py:'Tài hǎo le, xièxie!', ru:'Отлично, спасибо!', ok:true, fb:'Пожалуйста! Приятной поездки.'},
+        {zh:'不客气。', py:'Bù kèqi.', ru:'Не за что.', fb:'«Не за что» говорят в ответ на «спасибо», а здесь благодарят тебя.'},
+        {zh:'对不起，我不知道。', py:'Duìbuqǐ, wǒ bù zhīdào.', ru:'Извините, я не знаю.', fb:'Водитель только что сказал, что доедете за 20 минут.'}
+      ]}
+    ]},
+    {id:'hotel', emoji:'🏨', name:'Отель', zh:'酒店', npc:'服务员', npcPy:'fúwùyuán', npcRu:'администратор', npcEmoji:'👩‍💼', turns:[
+      {npc:'你好！欢迎！请问你要几个房间？', py:'Nǐ hǎo! Huānyíng! Qǐngwèn nǐ yào jǐ gè fángjiān?', ru:'Здравствуйте! Добро пожаловать! Сколько вам нужно комнат?', w:'房间', opts:[
+        {zh:'我要一个房间。', py:'Wǒ yào yí gè fángjiān.', ru:'Мне нужна одна комната.', ok:true, fb:'Конечно! Одну минуту.'},
+        {zh:'我要一杯咖啡。', py:'Wǒ yào yì bēi kāfēi.', ru:'Мне нужна чашка кофе.', fb:'Это отель, а не кафе: спрашивают про комнаты.'},
+        {zh:'我不知道。', py:'Wǒ bù zhīdào.', ru:'Я не знаю.', fb:'Ты же бронировал номер — скажи, сколько комнат нужно.'}
+      ]},
+      {npc:'好的，这是你的钥匙。电梯在左边。', py:'Hǎo de, zhè shì nǐ de yàoshi. Diàntī zài zuǒbian.', ru:'Хорошо, вот ваш ключ. Лифт слева.', w:'电梯', opts:[
+        {zh:'谢谢！电梯在左边吗？', py:'Xièxie! Diàntī zài zuǒbian ma?', ru:'Спасибо! Лифт слева?', ok:true, fb:'Да, да! Вон там, слева.'},
+        {zh:'谢谢！我要去买东西。', py:'Xièxie! Wǒ yào qù mǎi dōngxi.', ru:'Спасибо! Я пойду за покупками.', fb:'Сначала поднимись в номер — лифт слева.'},
+        {zh:'对不起，电梯是红色的。', py:'Duìbuqǐ, diàntī shì hóngsè de.', ru:'Извините, лифт красный.', fb:'Цвет лифта здесь ни при чём.'}
+      ]},
+      {npc:'在五楼。你的房间在右边。', py:'Zài wǔ lóu. Nǐ de fángjiān zài yòubian.', ru:'На пятом этаже. Ваша комната справа.', w:'早餐', opts:[
+        {zh:'好的。早餐几点开始？', py:'Hǎo de. Zǎocān jǐ diǎn kāishǐ?', ru:'Хорошо. Во сколько начинается завтрак?', ok:true, fb:'В семь утра. Приятного отдыха!'},
+        {zh:'好的。我要去机场。', py:'Hǎo de. Wǒ yào qù jīchǎng.', ru:'Хорошо. Мне нужно в аэропорт.', fb:'Ты только что приехал из аэропорта! Сначала отдохни в номере.'},
+        {zh:'好的。这是你的钥匙。', py:'Hǎo de. Zhè shì nǐ de yàoshi.', ru:'Хорошо. Вот ваш ключ.', fb:'Ключ уже у тебя — лучше спроси про завтрак.'}
+      ]}
+    ]},
+    {id:'cafe', emoji:'🍜', name:'Кафе', zh:'餐厅', npc:'服务员', npcPy:'fúwùyuán', npcRu:'официант', npcEmoji:'🧑‍🍳', turns:[
+      {npc:'你好！请问你要吃什么？', py:'Nǐ hǎo! Qǐngwèn nǐ yào chī shénme?', ru:'Здравствуйте! Что будете есть?', w:'面条儿', opts:[
+        {zh:'我要一碗面条儿。', py:'Wǒ yào yì wǎn miàntiáor.', ru:'Мне одну миску лапши.', ok:true, fb:'Хорошо! Наша лапша очень вкусная.'},
+        {zh:'我要一双鞋。', py:'Wǒ yào yì shuāng xié.', ru:'Мне пару туфель.', fb:'Здесь кафе, а не обувной магазин!'},
+        {zh:'我不饿。', py:'Wǒ bú è.', ru:'Я не голоден.', fb:'Ты пришёл в кафе — наверняка хочешь есть. Закажи что-нибудь!'}
+      ]},
+      {npc:'好的。你要喝什么？', py:'Hǎo de. Nǐ yào hē shénme?', ru:'Хорошо. Что будете пить?', w:'茶', opts:[
+        {zh:'我要一杯茶。', py:'Wǒ yào yì bēi chá.', ru:'Мне чашку чая.', ok:true, fb:'Сейчас принесу.'},
+        {zh:'我要一个苹果。', py:'Wǒ yào yí gè píngguǒ.', ru:'Мне одно яблоко.', fb:'Вопрос был «что пить?», а яблоко едят.'},
+        {zh:'我不喝米饭。', py:'Wǒ bù hē mǐfàn.', ru:'Я не пью рис.', fb:'Рис не пьют — это еда!'}
+      ]},
+      {npc:'这是你的茶。还要别的吗？', py:'Zhè shì nǐ de chá. Hái yào bié de ma?', ru:'Вот ваш чай. Что-нибудь ещё?', w:'多少', opts:[
+        {zh:'不用了，谢谢。一共多少钱？', py:'Búyòng le, xièxie. Yígòng duōshao qián?', ru:'Больше ничего, спасибо. Сколько всего?', ok:true, fb:'Восемнадцать юаней. Спасибо!'},
+        {zh:'我要一个房间。', py:'Wǒ yào yí gè fángjiān.', ru:'Мне нужна комната.', fb:'Ты в кафе, а не в отеле.'},
+        {zh:'我不知道。', py:'Wǒ bù zhīdào.', ru:'Я не знаю.', fb:'Ты же знаешь, хочешь ли ещё что-нибудь!'}
+      ]}
+    ]},
+    {id:'shop', emoji:'🛍️', name:'Магазин', zh:'商店', npc:'售货员', npcPy:'shòuhuòyuán', npcRu:'продавец', npcEmoji:'🧑‍💼', turns:[
+      {npc:'你好！你想买什么？', py:'Nǐ hǎo! Nǐ xiǎng mǎi shénme?', ru:'Здравствуйте! Что вы хотите купить?', w:'外套', opts:[
+        {zh:'我想买一件蓝色的外套。', py:'Wǒ xiǎng mǎi yí jiàn lánsè de wàitào.', ru:'Я хочу купить синюю куртку.', ok:true, fb:'Отличный выбор! Посмотри вон ту.'},
+        {zh:'我想吃一个苹果。', py:'Wǒ xiǎng chī yí gè píngguǒ.', ru:'Я хочу съесть яблоко.', fb:'В магазине одежды яблок не продают.'},
+        {zh:'我想去机场。', py:'Wǒ xiǎng qù jīchǎng.', ru:'Я хочу в аэропорт.', fb:'Вопрос был о том, что ты хочешь купить.'}
+      ]},
+      {npc:'这件蓝色的怎么样？', py:'Zhè jiàn lánsè de zěnmeyàng?', ru:'Как вам эта синяя?', w:'钱', opts:[
+        {zh:'很漂亮！多少钱？', py:'Hěn piàoliang! Duōshao qián?', ru:'Очень красивая! Сколько стоит?', ok:true, fb:'Сто восемьдесят юаней.'},
+        {zh:'这是你的钥匙。', py:'Zhè shì nǐ de yàoshi.', ru:'Вот ваш ключ.', fb:'Ключ тут ни при чём — продавец спрашивает, нравится ли куртка.'},
+        {zh:'我去过中国。', py:'Wǒ qù guo Zhōngguó.', ru:'Я бывал в Китае.', fb:'Ты и сейчас в Китае! Ответь про куртку.'}
+      ]},
+      {npc:'一百八十块。', py:'Yìbǎi bāshí kuài.', ru:'Сто восемьдесят юаней.', w:'便宜', opts:[
+        {zh:'太贵了！便宜一点儿吧。', py:'Tài guì le! Piányi yìdiǎnr ba.', ru:'Слишком дорого! Сделайте немного дешевле.', ok:true, fb:'Хорошо, для вас — сто пятьдесят.'},
+        {zh:'好的，我吃完了。', py:'Hǎo de, wǒ chī wán le.', ru:'Хорошо, я доел.', fb:'Ты не в кафе: речь о цене куртки.'},
+        {zh:'太便宜了！我买十个。', py:'Tài piányi le! Wǒ mǎi shí gè.', ru:'Слишком дёшево! Куплю десять.', fb:'Сто восемьдесят — совсем не дёшево. Поторгуйся!'}
+      ]}
+    ]},
+    {id:'street', emoji:'🗺️', name:'Музей', zh:'博物馆', npc:'警察', npcPy:'jǐngchá', npcRu:'полицейский', npcEmoji:'👮', turns:[
+      {npc:'你好！需要帮忙吗？', py:'Nǐ hǎo! Xūyào bāngmang ma?', ru:'Здравствуйте! Нужна помощь?', w:'博物馆', opts:[
+        {zh:'是的，请问博物馆在哪儿？', py:'Shì de, qǐngwèn bówùguǎn zài nǎr?', ru:'Да, скажите, где находится музей?', ok:true, fb:'Музей недалеко отсюда.'},
+        {zh:'我喜欢喝茶。', py:'Wǒ xǐhuan hē chá.', ru:'Я люблю пить чай.', fb:'Полицейский спрашивает, нужна ли помощь.'},
+        {zh:'你是医生吗？', py:'Nǐ shì yīshēng ma?', ru:'Вы врач?', fb:'Он в форме полицейского, а не врача.'}
+      ]},
+      {npc:'博物馆在前面。你走路去吗？', py:'Bówùguǎn zài qiánmiàn. Nǐ zǒulù qù ma?', ru:'Музей впереди. Вы пойдёте пешком?', w:'分钟', opts:[
+        {zh:'是的。走路要几分钟？', py:'Shì de. Zǒulù yào jǐ fēnzhōng?', ru:'Да. Сколько минут идти пешком?', ok:true, fb:'Минут пять.'},
+        {zh:'好的，我坐飞机去。', py:'Hǎo de, wǒ zuò fēijī qù.', ru:'Хорошо, я полечу на самолёте.', fb:'Музей совсем рядом — самолёт не нужен.'},
+        {zh:'不，我要买衣服。', py:'Bù, wǒ yào mǎi yīfu.', ru:'Нет, я хочу купить одежду.', fb:'Вопрос был о том, пойдёшь ли ты пешком.'}
+      ]},
+      {npc:'五分钟。就在那个红色的大楼里。', py:'Wǔ fēnzhōng. Jiù zài nàge hóngsè de dàlóu lǐ.', ru:'Минут пять. Вон в том красном здании.', w:'知道', opts:[
+        {zh:'我知道了，谢谢你！', py:'Wǒ zhīdào le, xièxie nǐ!', ru:'Понял, спасибо!', ok:true, fb:'Не за что! Удачного дня!'},
+        {zh:'五分钟？太远了，我不去。', py:'Wǔ fēnzhōng? Tài yuǎn le, wǒ bú qù.', ru:'Пять минут? Слишком далеко, не пойду.', fb:'Пять минут пешком — совсем недалеко!'},
+        {zh:'不客气。', py:'Bù kèqi.', ru:'Не за что.', fb:'«Не за что» говорят в ответ на спасибо, а здесь благодарят тебя.'}
+      ]}
+    ]}
+  ]
+};
+var DL = null;
+var wbtCache = null;
+function wordByText(txt){
+  if(!wbtCache){
+    wbtCache = {};
+    var p = [];
+    try{ p = A.pools(6).cum; }catch(e){}
+    for(var i = 0; i < p.length; i++){
+      var w = p[i]; if(!w) continue;
+      var s = wChars(w);
+      if(s && !wbtCache[s]) wbtCache[s] = w;
+      if(w.h && !wbtCache[w.h]) wbtCache[w.h] = w;
+    }
+  }
+  return wbtCache[txt] || null;
+}
+function startDlg(){
+  stopDlg();
+  var body = document.getElementById('dlgBody');
+  if(!body) return;
+  var st0 = loadState(), showTr = !!st0.dlgTr, total = 0, i, ords = [];
+  for(i = 0; i < DLG_QUEST.scenes.length; i++){
+    var sturns = DLG_QUEST.scenes[i].turns;
+    total += sturns.length;
+    ords.push(sturns.map(function(tn){ return shuffle(tn.opts.map(function(_, oi){ return oi; })); }));
+  }
+  DL = {si:0, ti:0, hearts:3, maxHearts:3, score:0, ok:0, bad:0, mistakes:0, lock:false, showTr:showTr,
+        over:false, turnMistake:false, timer:0, total:total, ords:ords};
+  body.innerHTML =
+    '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
+    '<div class="mg-title">💬 Диалог-квест</div>' +
+    '<div class="mg-stat"><span id="dlgLives"></span> · ⭐ <b id="dlgScore">0</b></div></div>' +
+    '<div class="dlg-route" id="dlgRoute"></div>' +
+    '<div class="dlg-top"><span class="mg-note">Слушай собеседника и выбирай подходящую реплику. Ошибка отнимает ♥, за пройденную локацию +1 ♥ (до 3).</span>' +
+      '<label class="jz-chk"><input type="checkbox" id="dlgTr"' + (showTr ? ' checked' : '') + '><span>Перевод</span></label></div>' +
+    '<div id="dlgScene"></div>' +
+    '<div class="mg-fin" id="dlgFin" style="display:none"></div>';
+  var ct = document.getElementById('dlgTr');
+  if(ct) ct.addEventListener('change', function(){
+    if(!DL) return;
+    DL.showTr = ct.checked;
+    var s = loadState(); s.dlgTr = ct.checked; saveState(s);
+    dlgPaint(); ct.blur();
+  });
+  dlgPaint();
+  dlgSpeakNpc();
+}
+function stopDlg(){
+  if(DL){ DL.over = true; if(DL.timer){ clearTimeout(DL.timer); DL.timer = 0; } }
+  DL = null;
+}
+function dlgPaintStats(){
+  if(!DL) return;
+  var lives = document.getElementById('dlgLives'), score = document.getElementById('dlgScore');
+  if(lives) lives.innerHTML = '<span class="fg-hearts' + (DL.hearts <= 1 ? ' fg-low' : '') + '">' + livesTxt(DL.hearts, DL.maxHearts) + '</span>';
+  if(score) score.textContent = DL.score;
+}
+function dlgSpeakNpc(){
+  if(!DL || DL.over) return;
+  var sc = DLG_QUEST.scenes[DL.si], t = sc && sc.turns[DL.ti];
+  if(t) A.speak(t.npc, 'cn');
+}
+function dlgPaint(){
+  if(!DL) return;
+  var route = document.getElementById('dlgRoute');
+  if(route){
+    var rh = '';
+    for(var i = 0; i < DLG_QUEST.scenes.length; i++){
+      var sc0 = DLG_QUEST.scenes[i];
+      var cls = i < DL.si ? 'done' : (i === DL.si ? 'cur' : '');
+      rh += '<span class="dlg-stop ' + cls + '"><i>' + (i < DL.si ? '✓' : sc0.emoji) + '</i><b>' + esc(sc0.name) + '</b></span>';
+    }
+    route.innerHTML = rh;
+  }
+  dlgPaintStats();
+  var el = document.getElementById('dlgScene');
+  if(!el) return;
+  var sc = DLG_QUEST.scenes[DL.si], t = sc.turns[DL.ti], oi, o;
+  if(!sc || !t){ el.innerHTML = ''; return; }
+  var h = '<div class="dlg-scene">' +
+    '<div class="dlg-set"><span class="dlg-set-emoji">' + sc.emoji + '</span><span><b>' + esc(sc.name) + '</b> · ' + esc(sc.zh) +
+      '<small>Реплика ' + (DL.ti + 1) + ' из ' + sc.turns.length + '</small></span></div>' +
+    '<div class="dlg-npc"><span class="dlg-ava">' + sc.npcEmoji + '</span>' +
+      '<div class="dlg-bubble"><div class="dlg-npc-name">' + esc(sc.npc) + (sc.npcPy ? ' <i>' + esc(sc.npcPy) + '</i>' : '') +
+        (sc.npcRu ? ' · ' + esc(sc.npcRu) : '') + '</div>' +
+      '<div class="dlg-zh">' + esc(t.npc) + '</div><div class="dlg-py">' + esc(t.py) + '</div>' +
+      ((DL.showTr || DL.turnMistake) ? '<div class="dlg-ru">' + esc(t.ru) + '</div>' : '') +
+      '<button class="dlg-snd" data-dlg="say" aria-label="повторить">🔊</button>' +
+      '</div></div>' +
+    '<div class="dlg-replies">';
+  var ord = (DL.ords && DL.ords[DL.si] && DL.ords[DL.si][DL.ti]) || t.opts.map(function(_, k){ return k; });
+  for(var oiPos = 0; oiPos < ord.length; oiPos++){
+    oi = ord[oiPos];
+    o = t.opts[oi];
+    h += '<button class="dlg-opt" data-dlg-opt="' + oi + '">' +
+      '<span class="dlg-opt-zh">' + esc(o.zh) + '</span>' +
+      '<span class="dlg-opt-py">' + esc(o.py) + '</span>' +
+      (DL.showTr ? '<span class="dlg-opt-ru">' + esc(o.ru) + '</span>' : '') +
+      '</button>';
+  }
+  h += '</div><div class="dlg-fb" id="dlgFb"></div></div>';
+  el.innerHTML = h;
+}
+function dlgClick(oi){
+  if(!DL || DL.over || DL.lock) return;
+  var sc = DLG_QUEST.scenes[DL.si], t = sc.turns[DL.ti], o = t.opts[oi];
+  if(!o) return;
+  var btn = document.querySelector('#dlgScene [data-dlg-opt="' + oi + '"]');
+  var w = wordByText(t.w);
+  if(o.ok){
+    DL.lock = true;
+    var gain = DL.turnMistake ? 4 : 10;
+    DL.score += gain; DL.ok++;
+    if(w) learnHit('cn', w, 'dlg', true);
+    if(btn) btn.className = 'dlg-opt dlg-ok';
+    var btns0 = document.querySelectorAll('#dlgScene .dlg-opt');
+    for(var i = 0; i < btns0.length; i++){ btns0[i].disabled = true; }
+    var fb = document.getElementById('dlgFb');
+    if(fb) fb.innerHTML = '<span class="ok">✓ +' + gain + ' · ' + esc(o.fb || '') + '</span>' +
+      '<small>' + esc(o.zh) + ' — ' + esc(o.ru) + '</small>';
+    blip(true);
+    A.speak(o.zh, 'cn');
+    dlgPaintStats();
+    var self = DL;
+    DL.timer = setTimeout(function(){
+      if(DL !== self || self.over) return;
+      self.timer = 0; self.lock = false; self.turnMistake = false; self.ti++;
+      if(self.ti >= sc.turns.length) dlgSceneDone();
+      else { dlgPaint(); dlgSpeakNpc(); }
+    }, 1600);
+  }else{
+    DL.turnMistake = true; DL.hearts--; DL.bad++; DL.mistakes++;
+    if(w){ learnHit('cn', w, 'dlg', false); markWeak(w.n, wChars(w), 'dlg'); }
+    if(btn){ btn.className = 'dlg-opt dlg-bad'; btn.disabled = true; }
+    blip(false);
+    var fb2 = document.getElementById('dlgFb');
+    if(fb2) fb2.innerHTML = '<span class="bad">✗ ' + esc(o.fb || '') + '</span>';
+    var bubble = document.querySelector('#dlgScene .dlg-bubble');
+    if(bubble && !bubble.querySelector('.dlg-ru')){
+      var d = document.createElement('div'); d.className = 'dlg-ru'; d.textContent = t.ru;
+      var snd = bubble.querySelector('.dlg-snd');
+      bubble.insertBefore(d, snd);
+    }
+    var optsEls = document.querySelectorAll('#dlgScene .dlg-opt');
+    for(var k = 0; k < optsEls.length; k++){
+      if(optsEls[k].querySelector('.dlg-opt-ru')) continue;
+      var oidx = +optsEls[k].getAttribute('data-dlg-opt');
+      var sp = document.createElement('span'); sp.className = 'dlg-opt-ru'; sp.textContent = t.opts[oidx].ru;
+      optsEls[k].appendChild(sp);
+    }
+    dlgPaintStats();
+    if(DL.hearts <= 0){
+      DL.lock = true;
+      var self2 = DL;
+      DL.timer = setTimeout(function(){ if(DL === self2 && !self2.over) dlgFinish(false); }, 900);
+    }
+  }
+}
+function dlgSceneDone(){
+  if(!DL || DL.over) return;
+  if(DL.hearts <= 0){ dlgFinish(false); return; }
+  if(DL.hearts < DL.maxHearts) DL.hearts++;
+  DL.si++;
+  if(DL.si >= DLG_QUEST.scenes.length){ dlgFinish(true); return; }
+  DL.ti = 0; DL.turnMistake = false; DL.lock = false; DL.timer = 0;
+  dlgPaint();
+  dlgSpeakNpc();
+}
+function dlgFinish(win){
+  if(!DL || DL.over) return;
+  DL.over = true; DL.lock = true;
+  if(DL.timer){ clearTimeout(DL.timer); DL.timer = 0; }
+  var st = loadState();
+  var rec = saveRec('dlg', DL.score, 'max');
+  if(win) addAward('dlg', 1);
+  gsAdd('dlg', DL.ok, DL.bad, {best: rec.best});
+  st = loadState();
+  var stars = win ? (DL.mistakes === 0 ? 3 : (DL.mistakes <= 3 ? 2 : 1)) : 0;
+  var starsTxt = win ? new Array(stars + 1).join('⭐') : '';
+  var rank = !win ? 'Поездка сорвалась…' : (stars === 3 ? 'Идеально! Ты говоришь как местный!' : (stars === 2 ? 'Отличная поездка!' : 'Ты добрался до музея!'));
+  var weak = weakTop(st, 4);
+  var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
+  var sceneEl = document.getElementById('dlgScene');
+  if(sceneEl) sceneEl.innerHTML = '';
+  var fin = document.getElementById('dlgFin');
+  if(fin){
+    fin.style.display = 'block';
+    fin.innerHTML = '<h3>' + (win ? '🎉 Ты добрался до музея!' : '💔 Сердца закончились') + '</h3>' +
+      (win ? '<div class="dlg-stars">' + starsTxt + '</div>' : '') +
+      '<p><b>' + rank + '</b><br>⭐ Очки: <b>' + DL.score + '</b> · верных ответов: <b>' + DL.ok + '</b> · ошибок: <b>' + DL.bad + '</b>' +
+      (win ? '<br>🎁 +1 награда (всего: ' + awards(st, 'dlg') + ')' : '<br>Пройди квест без потери всех сердец — получишь награду!') +
+      '<br>🏆 Рекорд: <b>' + rec.best + '</b>' + (rec.isRec ? ' — новый!' : '') + '</p>' + weakTxt +
+      '<div class="row2"><button class="btn know" data-dlg="again">Ещё раз</button>' +
+      '<button class="btn" data-go="scr-games">В меню</button></div>';
+  }
+  fanfare();
+}
+
+/* ================= ДЕТЕКТИВ / ВИЗУАЛЬНАЯ НОВЕЛЛА =================
+   Дело = 4 места осмотра (в каждом китайская улика и вопрос «что это значит?»)
+   + обвинение (выбор подозреваемого) + мотив. Ошибки отнимают ♥.
+   Улики копятся в блокноте, в конце — развязка и звание сыщика. */
+var DET_CASES = [
+  {
+    id:'cup', ico:'☕', title:'Тайна синей чашки', sub:'кафе «Луна» · пятница, вечер', scene:'☕',
+    intro:'Кафе «Луна», пятница, вечер. Весь день шёл дождь. После закрытия выяснилось: с полки пропала старинная синяя чашка. В кафе были только трое — и все уже ушли. Осмотри места, собери улики и назови вора!',
+    suspects:[
+      {id:'li', emoji:'👨‍🏫', zh:'李老师', py:'Lǐ lǎoshī', ru:'учитель Ли', bio:'Постоянный гость. Всегда носит чёрный зонт.'},
+      {id:'wang', emoji:'🧑‍🍳', zh:'小王', py:'Xiǎo Wáng', ru:'официант Сяо Ван', bio:'Работает в кафе уже год. Живёт в соседнем доме.'},
+      {id:'zhang', emoji:'👨‍⚕️', zh:'张医生', py:'Zhāng yīshēng', ru:'врач Чжан', bio:'Приходит после смены. Носит белый халат.'}
+    ],
+    places:[
+      {emoji:'🍽️', name:'Зал кафе', zh:'桌子上没有蓝色的杯子。', py:'Zhuōzi shàng méiyǒu lánsè de bēizi.',
+       ru:'На столе нет синей чашки.', w:'杯子', ev:'На столе нет синей чашки.',
+       q:'Что это значит?', opts:[
+         {t:'На столе нет синей чашки.', ok:true},
+         {t:'На столе стоит синяя чашка.'},
+         {t:'На столе нет синей куртки.'}
+       ]},
+      {emoji:'🪟', name:'Кухня', zh:'窗户开着，地上有水。', py:'Chuānghu kāizhe, dìshang yǒu shuǐ.',
+       ru:'Окно открыто, на полу вода.', w:'窗户', ev:'Окно открыто, на полу вода — кто-то вылез через окно.',
+       q:'Что это значит?', opts:[
+         {t:'Окно открыто, на полу вода.', ok:true},
+         {t:'Окно закрыто, на полу сухо.'},
+         {t:'Окно открыто, на полу чашка.'}
+       ]},
+      {emoji:'🧥', name:'Вешалка', zh:'白色的外套口袋里有一些土。', py:'Báisè de wàitào kǒudai lǐ yǒu yìxiē tǔ.',
+       ru:'В кармане белого халата немного земли.', w:'口袋', ev:'В кармане белого халата — земля.',
+       q:'Что это значит?', opts:[
+         {t:'В кармане белого халата есть земля.', ok:true},
+         {t:'В кармане белого халата есть синяя чашка.'},
+         {t:'В кармане чёрной куртки есть земля.'}
+       ]},
+      {emoji:'🌿', name:'Сад', zh:'花园里，窗户下面有一个蓝色的杯子。', py:'Huāyuán lǐ, chuānghu xiàmiàn yǒu yí gè lánsè de bēizi.',
+       ru:'В саду под окном лежит синяя чашка.', w:'花园', ev:'Синяя чашка лежала в саду под окном.',
+       q:'Что это значит?', opts:[
+         {t:'В саду под окном лежит синяя чашка.', ok:true},
+         {t:'В саду под окном лежит синяя куртка.'},
+         {t:'В саду на столе стоит синяя чашка.'}
+       ]}
+    ],
+    culprit:'zhang',
+    whyQ:'Почему ты так думаешь?',
+    why:[
+      {t:'В кармане белого халата врача была земля, а чашка лежала в саду под окном.', ok:true},
+      {t:'У учителя Ли был чёрный зонт, и он весь вечер сидел в зале.'},
+      {t:'Официант Сяо Ван живёт в соседнем доме.'}
+    ],
+    solution:'Врач Чжан признался: он давно хотел подарить дочери такую же синюю чашку. Когда он увидел её на полке, то не удержался, вылез в окно, но чашка выпала в саду. Чжан извинился и вернул чашку.',
+    ranks:['🏆 名探偵 · Гениальный сыщик!', '🥈 Опытный сыщик', '🥉 Начинающий детектив']
+  },
+  {
+    id:'cake', ico:'🎂', title:'Кто съел торт?', sub:'дом семьи Чжан · воскресенье, 16:00', scene:'🎂',
+    intro:'Мама испекла большой шоколадный торт и поставила его на стол в гостиной. В 17:00 торт исчез! Дома были только трое. Осмотри комнаты, собери улики и выясни, кто съел торт.',
+    suspects:[
+      {id:'ming', emoji:'👦', zh:'小明', py:'Xiǎo Míng', ru:'младший брат Мин', bio:'Очень любит сладкое. Весь день играл у себя в комнате.'},
+      {id:'dad', emoji:'👨', zh:'爸爸', py:'Bàba', ru:'папа', bio:'Весь день смотрел футбол в гостиной.'},
+      {id:'dog', emoji:'🐕', zh:'大黄', py:'Dàhuáng', ru:'пёс Да Хуан', bio:'Живёт в саду. Очень любит мясо, но не любит сладкое.'}
+    ],
+    places:[
+      {emoji:'🛋️', name:'Гостиная', zh:'桌子上只有一个空盘子。', py:'Zhuōzi shàng zhǐyǒu yí gè kōng pánzi.',
+       ru:'На столе только пустая тарелка.', w:'空', ev:'На столе только пустая тарелка — торт съеден.',
+       q:'Что это значит?', opts:[
+         {t:'На столе только пустая тарелка.', ok:true},
+         {t:'На столе лежит большой торт.'},
+         {t:'На столе только пустая чашка.'}
+       ]},
+      {emoji:'🔪', name:'Кухня', zh:'厨房的桌子上有一把刀。', py:'Chúfáng de zhuōzi shàng yǒu yì bǎ dāo.',
+       ru:'На столе на кухне лежит нож.', w:'刀', ev:'На кухонном столе лежит нож — торт резали ножом.',
+       q:'Что это значит?', opts:[
+         {t:'На столе на кухне лежит нож.', ok:true},
+         {t:'На столе на кухне лежит торт.'},
+         {t:'На столе на кухне лежит синяя чашка.'}
+       ]},
+      {emoji:'🚪', name:'У комнаты Мина', zh:'在小明的房间门口，地上有巧克力。', py:'Zài Xiǎo Míng de fángjiān ménkǒu, dìshang yǒu qiǎokèlì.',
+       ru:'У двери комнаты Мина на полу шоколад.', w:'巧克力', ev:'У двери комнаты Мина на полу шоколад.',
+       q:'Что это значит?', opts:[
+         {t:'У двери комнаты Мина на полу шоколад.', ok:true},
+         {t:'У двери комнаты Мина на полу молоко.'},
+         {t:'В комнате Мина на столе шоколад.'}
+       ]},
+      {emoji:'🐕', name:'Сад', zh:'大黄在花园里吃肉。', py:'Dàhuáng zài huāyuán lǐ chī ròu.',
+       ru:'Да Хуан ест мясо в саду.', w:'肉', ev:'Пёс Да Хуан ест мясо в саду, а не торт.',
+       q:'Что это значит?', opts:[
+         {t:'Да Хуан ест мясо в саду.', ok:true},
+         {t:'Да Хуан ест торт в саду.'},
+         {t:'Да Хуан спит в комнате.'}
+       ]}
+    ],
+    culprit:'ming',
+    whyQ:'Почему ты так думаешь?',
+    why:[
+      {t:'У двери комнаты Мина на полу шоколад, а на кухне — нож.', ok:true},
+      {t:'Пёс Да Хуан живёт в саду.', ok:false},
+      {t:'Папа весь день смотрел телевизор.', ok:false}
+    ],
+    solution:'Мин признался: он давно хотел попробовать мамин торт, взял на кухне нож, отрезал большой кусок и убежал в комнату. По дороге он рассыпал шоколад. Торт был очень вкусный, но мама всё равно немного сердилась!',
+    ranks:['🏆 名探偵 · Гениальный сыщик!', '🥈 Опытный сыщик', '🥉 Начинающий детектив']
+  }
+];
+var DT = null;
+function detAwards(st){
+  var n = 0;
+  for(var i = 0; i < DET_CASES.length; i++) n += awards(st, 'det_' + DET_CASES[i].id);
+  return n;
+}
+function renderDetMenu(){
+  stopDet();
+  var body = document.getElementById('detBody');
+  if(!body) return;
+  var st = loadState();
+  var h = '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
+    '<div class="mg-title">🕵️ Детектив</div>' +
+    '<div class="mg-stat">🎁 дел раскрыто: <b>' + detAwards(st) + '</b></div></div>' +
+    '<div class="mg-note">Визуальная новелла-детектив: читай китайские улики, выбирай перевод, собирай доказательства и назови преступника. Ошибки отнимают ♥.</div>' +
+    '<div class="gz-cards">';
+  for(var i = 0; i < DET_CASES.length; i++){
+    var c = DET_CASES[i], aw = awards(st, 'det_' + c.id), rec = (st.rec && st.rec['det_' + c.id]) || 0;
+    h += '<button class="gz-card" data-dt-case="' + i + '"><span class="gz-ico">' + c.ico + '</span>' +
+      '<b>' + esc(c.title) + '</b><small>' + esc(c.sub) + '</small>' +
+      '<em>' + (aw ? '✅ Дело раскрыто' + (rec ? ' · 🏆 лучший счёт: ' + rec : '') : '🔍 Дело не раскрыто') + '</em></button>';
+  }
+  h += '</div>';
+  body.innerHTML = h;
+}
+function detStart(ci){
+  stopDet();
+  var body = document.getElementById('detBody');
+  if(!body) return;
+  var c = DET_CASES[ci];
+  if(!c){ renderDetMenu(); return; }
+  var ords = [], pi;
+  for(pi = 0; pi < c.places.length; pi++) ords.push(shuffle(c.places[pi].opts.map(function(_, oi){ return oi; })));
+  DT = {ci:ci, hearts:3, maxHearts:3, mistakes:0, score:0, ok:0, bad:0, phase:'invest', place:-1,
+        done:[false, false, false, false], over:false, lock:false, answered:false, suspect:null, timer:0,
+        ords:ords, whyOrd:shuffle(c.why.map(function(_, oi){ return oi; }))};
+  body.innerHTML =
+    '<div class="mg-head"><button class="icon-btn" data-dt="list">←</button>' +
+    '<div class="mg-title">🕵️ ' + esc(c.title) + '</div>' +
+    '<div class="mg-stat"><span id="dtLives"></span> · 🔍 <b id="dtClues">0/' + c.places.length + '</b></div></div>' +
+    '<div id="detStage"></div>' +
+    '<div class="mg-fin" id="detFin" style="display:none"></div>';
+  detPaint();
+}
+function stopDet(){
+  if(DT){ DT.over = true; if(DT.timer){ clearTimeout(DT.timer); DT.timer = 0; } }
+  DT = null;
+}
+function detPaintStat(){
+  if(!DT) return;
+  var c = DET_CASES[DT.ci], lv = document.getElementById('dtLives'), cl = document.getElementById('dtClues');
+  if(lv) lv.innerHTML = '<span class="fg-hearts' + (DT.hearts <= 1 ? ' fg-low' : '') + '">' + livesTxt(DT.hearts, DT.maxHearts) + '</span>';
+  if(cl){
+    var n = 0;
+    for(var i = 0; i < DT.done.length; i++) if(DT.done[i]) n++;
+    cl.textContent = n + '/' + c.places.length;
+  }
+}
+function detPaint(){
+  if(!DT) return;
+  var c = DET_CASES[DT.ci], stage = document.getElementById('detStage');
+  if(!stage) return;
+  detPaintStat();
+  if(DT.phase === 'invest' && DT.place >= 0){
+    detPaintClue();
+    return;
+  }
+  var h = '', i;
+  if(DT.phase === 'invest'){
+    var allDone = true, doneN = 0;
+    for(i = 0; i < DT.done.length; i++){ if(DT.done[i]) doneN++; else allDone = false; }
+    h += '<div class="det-hero"><div class="det-scene" id="detScene">' + c.scene + '</div>' +
+      '<div class="det-hero-info"><div class="det-title">' + esc(c.title) + '</div>' +
+      '<div class="det-sub">' + esc(c.sub) + '</div><div class="det-intro">' + esc(c.intro) + '</div></div></div>';
+    h += '<div class="det-h">🔍 Места осмотра <span>' + doneN + ' из ' + c.places.length + '</span></div><div class="det-places">';
+    for(i = 0; i < c.places.length; i++){
+      var pl = c.places[i];
+      h += '<button class="det-place' + (DT.done[i] ? ' done' : '') + '" data-dt-place="' + i + '">' +
+        '<span class="det-place-emoji">' + pl.emoji + '</span><b>' + esc(pl.name) + '</b>' +
+        '<em>' + (DT.done[i] ? '✓ улика собрана' : 'осмотреть') + '</em></button>';
+    }
+    h += '</div>';
+    if(doneN > 0){
+      h += '<div class="det-h">📒 Блокнот сыщика</div><div class="det-ev">';
+      for(i = 0; i < c.places.length; i++){
+        if(!DT.done[i]) continue;
+        h += '<div class="det-evi"><span>' + c.places[i].emoji + '</span><div><b>' + esc(c.places[i].name) + '</b>' +
+          '<small>' + esc(c.places[i].ev) + '</small></div></div>';
+      }
+      h += '</div>';
+    }
+    if(allDone){
+      h += '<button class="btn det-accuse" data-dt="accuse">⚖️ Назвать преступника</button>';
+    }else if(!doneN){
+      h += '<div class="mg-note">Начни с любого места: прочитай улику по-китайски и выбери, что она значит.</div>';
+    }
+  }else if(DT.phase === 'accuse'){
+    h += '<div class="det-h">⚖️ Кто это сделал? <span>выбери подозреваемого</span></div><div class="det-susps">';
+    for(i = 0; i < c.suspects.length; i++){
+      var s = c.suspects[i];
+      h += '<button class="det-susp" data-dt-susp="' + s.id + '"><span class="det-susp-emoji">' + s.emoji + '</span>' +
+        '<span class="det-susp-info"><b>' + esc(s.zh) + '</b> <i>' + esc(s.py) + '</i>' +
+        '<small>' + esc(s.ru) + ' · ' + esc(s.bio) + '</small></span></button>';
+    }
+    h += '</div><div class="det-note">Улик собрано: ' + c.places.length + '. Выбирай внимательно: ошибка отнимет ♥.</div>';
+  }else if(DT.phase === 'why'){
+    var sus = null;
+    for(i = 0; i < c.suspects.length; i++) if(c.suspects[i].id === DT.suspect) sus = c.suspects[i];
+    h += '<div class="det-hero det-hero-sus"><div class="det-scene">' + (sus ? sus.emoji : '❓') + '</div>' +
+      '<div class="det-hero-info"><div class="det-title">' + (sus ? esc(sus.zh) + ' <i>' + esc(sus.py) + '</i>' : '') + '</div>' +
+      '<div class="det-sub">' + (sus ? esc(sus.ru) : '') + '</div>' +
+      '<div class="det-intro">' + esc(c.whyQ) + '</div></div></div><div class="det-opts" id="detWhyOpts">';
+    var word = (DT.whyOrd && DT.whyOrd.length === c.why.length) ? DT.whyOrd : c.why.map(function(_, k){ return k; });
+    for(i = 0; i < word.length; i++){
+      h += '<button class="det-opt" data-dt-why="' + word[i] + '">' + esc(c.why[word[i]].t) + '</button>';
+    }
+    h += '</div><div class="det-toast" id="detToast"></div>';
+  }
+  stage.innerHTML = h;
+  if(DT.phase === 'invest'){ var sc = document.getElementById('detScene'); if(sc) sc.className = 'det-scene'; }
+}
+function detPaintClue(){
+  var c = DET_CASES[DT.ci], i = DT.place, pl = c.places[i], stage = document.getElementById('detStage');
+  if(!stage || !pl) return;
+  var h = '<div class="det-clue">' +
+    '<div class="det-clue-head"><span class="det-place-emoji">' + pl.emoji + '</span><b>' + esc(pl.name) + '</b>' +
+      '<button class="dlg-snd" data-dt="say" aria-label="повторить">🔊</button></div>' +
+    '<div class="det-zh">' + esc(pl.zh) + '</div><div class="det-py">' + esc(pl.py) + '</div>' +
+    (DT.showTr ? '<div class="det-ru">' + esc(pl.ru) + '</div>' : '') +
+    '<div class="det-q">' + esc(pl.q || 'Что это значит?') + '</div>' +
+    '<div class="det-opts">';
+  var ord = (DT.ords && DT.ords[i]) || pl.opts.map(function(_, k){ return k; });
+  for(var oiPos = 0; oiPos < ord.length; oiPos++){
+    h += '<button class="det-opt" data-dt-opt="' + ord[oiPos] + '">' + esc(pl.opts[ord[oiPos]].t) + '</button>';
+  }
+  h += '</div><div class="det-toast" id="detToast">Нажми 🔊, чтобы услышать улику.</div>' +
+    '<div class="det-backrow"><button class="btn det-back" data-dt="places">← К местам осмотра</button></div></div>';
+  stage.innerHTML = h;
+  A.speak(pl.zh, 'cn');
+}
+function detOpenPlace(i){
+  if(!DT || DT.over || DT.phase !== 'invest') return;
+  var c = DET_CASES[DT.ci];
+  if(i < 0 || i >= c.places.length) return;
+  if(DT.done[i]){
+    DT.place = -1; DT.showTr = false; detPaint(); return;
+  }
+  DT.place = i; DT.showTr = false; DT.answered = false; DT.lock = false;
+  detPaint();
+}
+function detClueSound(){
+  if(!DT || DT.over) return;
+  var c = DET_CASES[DT.ci];
+  if(DT.phase === 'invest' && DT.place >= 0){ A.speak(c.places[DT.place].zh, 'cn'); return; }
+  if(DT.phase === 'invest' && DT.place < 0 && DT.done.length){
+    for(var i = 0; i < DT.done.length; i++) if(DT.done[i]) A.speak(c.places[i].zh, 'cn');
+  }
+}
+function detClickOpt(oi){
+  if(!DT || DT.over || DT.phase !== 'invest' || DT.place < 0 || DT.lock) return;
+  var c = DET_CASES[DT.ci], pi = DT.place, pl = c.places[pi], o = pl.opts[oi];
+  if(!o) return;
+  var btn = document.querySelector('#detStage [data-dt-opt="' + oi + '"]');
+  var w = wordByText(pl.w);
+  var toast = document.getElementById('detToast');
+  if(o.ok){
+    DT.lock = true; DT.done[pi] = true;
+    var gain = DT.mistakesPlace ? 5 : 20;
+    DT.mistakesPlace = false;
+    DT.score += gain; DT.ok++;
+    if(w) learnHit('cn', w, 'det', true);
+    if(btn) btn.className = 'det-opt ok';
+    var all = document.querySelectorAll('#detStage .det-opt');
+    for(var k = 0; k < all.length; k++) all[k].disabled = true;
+    if(toast){ toast.className = 'det-toast show ok'; toast.innerHTML = '✓ Улика в блокноте! +' + gain + ' · ' + esc(pl.ru); }
+    blip(true);
+    detPaintStat();
+    var self = DT;
+    DT.timer = setTimeout(function(){
+      if(DT !== self || self.over) return;
+      self.timer = 0; self.lock = false; self.place = -1; self.mistakesPlace = false;
+      detPaint();
+    }, 1300);
+  }else{
+    DT.hearts--; DT.bad++; DT.mistakes++; DT.mistakesPlace = true;
+    if(w){ learnHit('cn', w, 'det', false); markWeak(w.n, wChars(w), 'det'); }
+    if(btn){ btn.className = 'det-opt bad'; btn.disabled = true; }
+    blip(false);
+    // подсказка: перевод улики и пиньинь уже видны; отметим, что осталось попробовать
+    DT.showTr = true;
+    var ruEl = document.querySelector('#detStage .det-ru');
+    if(!ruEl){
+      var pyEl = document.querySelector('#detStage .det-py');
+      if(pyEl && pyEl.parentNode){
+        var d = document.createElement('div'); d.className = 'det-ru'; d.textContent = pl.ru;
+        pyEl.parentNode.insertBefore(d, pyEl.nextSibling);
+      }
+    }
+    if(toast){ toast.className = 'det-toast show bad'; toast.textContent = '✗ Неверно! Прочитай улику ещё раз и выбери другой вариант.'; }
+    detPaintStat();
+    if(DT.hearts <= 0){
+      DT.lock = true;
+      var self2 = DT;
+      DT.timer = setTimeout(function(){ if(DT === self2 && !self2.over) detFinish(false); }, 1100);
+    }
+  }
+}
+function detAccuse(){
+  if(!DT || DT.over) return;
+  DT.phase = 'accuse'; DT.place = -1; detPaint();
+}
+function detPickSuspect(id){
+  if(!DT || DT.over || DT.phase !== 'accuse') return;
+  DT.suspect = id; DT.phase = 'why'; DT.lock = false; detPaint();
+}
+function detClickWhy(oi){
+  if(!DT || DT.over || DT.phase !== 'why' || DT.lock) return;
+  var c = DET_CASES[DT.ci], o = c.why[oi];
+  if(!o) return;
+  var btn = document.querySelector('#detStage [data-dt-why="' + oi + '"]');
+  var toast = document.getElementById('detToast');
+  if(o.ok){
+    DT.lock = true;
+    var gain = DT.mistakesWhy ? 10 : 30;
+    DT.mistakesWhy = false;
+    DT.score += gain; DT.ok++;
+    if(btn) btn.className = 'det-opt ok';
+    var all = document.querySelectorAll('#detStage .det-opt');
+    for(var k = 0; k < all.length; k++) all[k].disabled = true;
+    if(toast){ toast.className = 'det-toast show ok'; toast.textContent = '✓ Точно! +' + gain; }
+    blip(true);
+    var self = DT;
+    DT.timer = setTimeout(function(){ if(DT === self && !self.over) detFinish(true); }, 700);
+  }else{
+    DT.hearts--; DT.bad++; DT.mistakes++; DT.mistakesWhy = true;
+    if(btn){ btn.className = 'det-opt bad'; btn.disabled = true; }
+    blip(false);
+    if(toast){ toast.className = 'det-toast show bad'; toast.textContent = '✗ Это не доказывает вину. Попробуй ещё раз!'; }
+    detPaintStat();
+    if(DT.hearts <= 0){
+      DT.lock = true;
+      var self2 = DT;
+      DT.timer = setTimeout(function(){ if(DT === self2 && !self2.over) detFinish(false); }, 1000);
+    }
+  }
+}
+function detFinish(win){
+  if(!DT || DT.over) return;
+  DT.over = true; DT.lock = true;
+  if(DT.timer){ clearTimeout(DT.timer); DT.timer = 0; }
+  var c = DET_CASES[DT.ci], st = loadState();
+  var key = 'det_' + c.id;
+  var rec = saveRec(key, DT.score, 'max');
+  if(win) addAward(key, 1);
+  gsAdd('det', DT.ok, DT.bad, {});
+  st = loadState();
+  var rank = win ? (DT.mistakes === 0 ? c.ranks[0] : (DT.mistakes <= 2 ? c.ranks[1] : c.ranks[2])) : '🕳 Дело осталось нераскрытым…';
+  var sus = null, i;
+  for(i = 0; i < c.suspects.length; i++) if(c.suspects[i].id === c.culprit) sus = c.suspects[i];
+  var weak = weakTop(st, 4);
+  var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
+  var stage = document.getElementById('detStage'); if(stage) stage.innerHTML = '';
+  var fin = document.getElementById('detFin');
+  if(fin){
+    fin.style.display = 'block';
+    fin.innerHTML = '<h3>' + (win ? '🎉 Дело раскрыто!' : '💔 Сердца закончились') + '</h3>' +
+      (win ? '<div class="det-solved"><span class="det-scene">' + (sus ? sus.emoji : '🕵️') + '</span><div><b>' + (sus ? esc(sus.zh) + ' <i>' + esc(sus.py) + '</i>' : '') + '</b><small>' + (sus ? esc(sus.ru) : '') + '</small></div></div>' : '') +
+      '<div class="det-rank">' + esc(rank) + '</div>' +
+      '<p>⭐ Очки: <b>' + DT.score + '</b> · верных ответов: <b>' + DT.ok + '</b> · ошибок: <b>' + DT.bad + '</b>' +
+      (win ? '<br>🎁 +1 награда (всего за дела: ' + detAwards(st) + ')' : '<br>Попробуй ещё раз — не теряй все сердца!') +
+      '<br>🏆 Лучший счёт: <b>' + rec.best + '</b>' + (rec.isRec ? ' — новый!' : '') + '</p>' +
+      (win ? '<div class="det-sol">' + esc(c.solution) + '</div>' : '') + weakTxt +
+      '<div class="row2"><button class="btn know" data-dt="again">Ещё раз</button>' +
+      '<button class="btn" data-dt="list">К делам</button>' +
+      '<button class="btn" data-go="scr-games">В меню</button></div>';
+  }
+  fanfare();
+}
+
+/* ================= КАРТОЧКИ-БОССЫ =================
+   Интервальные повторения как рейд: колода из 10 карточек (сначала «к повторению
+   сегодня», потом новые/слабые), у босса 100 HP (верный ответ = −10), у игрока 3 ♥.
+   Верный ответ: коробка 0→1→2→3→4→5, повтор через 1/3/7/14/30 дней; ошибка: коробка 0,
+   повтор сегодня. Состояние — st.srs[lang][n] = {box, due, ok, bad, last}. */
+var BOSSES = [
+  {id:1, emoji:'🐼', name:'Панда-стажёр', sub:'HSK 1', lv:1},
+  {id:2, emoji:'🐯', name:'Тигр-хозяин', sub:'HSK 1–2', lv:2},
+  {id:3, emoji:'🦊', name:'Лис-хитрюга', sub:'HSK 1–3', lv:3},
+  {id:4, emoji:'🐉', name:'Дракон-страж', sub:'HSK 1–4', lv:4},
+  {id:5, emoji:'🦁', name:'Лев-владыка', sub:'HSK 1–5', lv:5},
+  {id:6, emoji:'👹', name:'Король демонов', sub:'HSK 1–6', lv:6}
+];
+var BOSS_IVL = [0, 1, 3, 7, 14, 30];
+var BOSS_CARDS = 10, BOSS_HP = 100, BOSS_LIVES = 3;
+var BS = null, bossPoolCache = {};
+function bossAddDays(ds, n){
+  var p = String(ds).split('-');
+  var d = new Date(+p[0], (+p[1]) - 1, +p[2]);
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function bossPool(lang, lv){
+  var key = lang + lv;
+  if(bossPoolCache[key]) return bossPoolCache[key];
+  var raw = [], out = [], i;
+  try{ raw = A.pools(lv).cum; }catch(e){ raw = []; }
+  for(i = 0; i < raw.length; i++){
+    var w = raw[i]; if(!w || !w.r) continue;
+    var info = learnInfo(lang, w);
+    if(!info.text) continue;
+    out.push({w:w, info:info});
+  }
+  return (bossPoolCache[key] = out);
+}
+function bossGetSrs(lang){
+  var st = loadState();
+  return (st.srs && st.srs[lang]) || {};
+}
+function bossSetSrs(lang, n, ok){
+  var st = loadState(), today = A.today();
+  st.srs = st.srs || {};
+  var m = st.srs[lang] || (st.srs[lang] = {});
+  var e = m[n] || {box:0, due:today, ok:0, bad:0};
+  if(ok){
+    var nb = Math.min(BOSS_IVL.length - 1, (e.box || 0) + 1);
+    e.box = nb; e.due = bossAddDays(today, BOSS_IVL[nb]); e.ok = (e.ok || 0) + 1;
+  }else{
+    e.box = 0; e.due = today; e.bad = (e.bad || 0) + 1;
+  }
+  e.last = today;
+  m[n] = e;
+  saveState(st);
+}
+function bossDueCount(lang, lv){
+  var pool = bossPool(lang, lv), srs = bossGetSrs(lang), t = A.today(), n = 0;
+  for(var i = 0; i < pool.length; i++){
+    var e = srs[pool[i].w.n];
+    if(e && e.due && e.due <= t) n++;
+  }
+  return n;
+}
+function bossDeck(lang, lv){
+  var pool = bossPool(lang, lv), srs = bossGetSrs(lang), t = A.today();
+  var due = [], fresh = [], rest = [], i;
+  for(i = 0; i < pool.length; i++){
+    var it = pool[i], e = srs[it.w.n];
+    if(!e) fresh.push(it);
+    else if(e.due && e.due <= t) due.push(it);
+    else rest.push(it);
+  }
+  function cmp(a, b){
+    var ea = srs[a.w.n], eb = srs[b.w.n];
+    if(ea.due !== eb.due) return ea.due < eb.due ? -1 : 1;
+    return (eb.bad || 0) - (ea.bad || 0);
+  }
+  due.sort(cmp); rest.sort(cmp);
+  fresh = shuffle(fresh);
+  var deck = due.slice(0, BOSS_CARDS);
+  for(i = 0; i < fresh.length && deck.length < BOSS_CARDS; i++) deck.push(fresh[i]);
+  for(i = 0; i < rest.length && deck.length < BOSS_CARDS; i++) deck.push(rest[i]);
+  return shuffle(deck.slice(0, BOSS_CARDS));
+}
+function startBoss(){
+  stopBoss();
+  var body = document.getElementById('bossBody');
+  if(!body) return;
+  var st0 = loadState(), lang = st0.bsLang;
+  if(lang !== 'ja' && lang !== 'ko') lang = 'cn';
+  BS = {lang:lang, menu:true, over:false, timer:0, bossIdx:null, fin:false};
+  body.innerHTML =
+    '<div class="mg-head" id="bsTop"><button class="icon-btn" data-go="scr-games">←</button>' +
+    '<div class="mg-title">👹 Карточки-боссы</div>' +
+    '<div class="mg-stat">⚔️ побед: <b id="bsWins">0</b></div></div>' +
+    '<div class="bs-menu" id="bsMenu"></div>' +
+    '<div id="bsArena"></div>' +
+    '<div class="mg-fin" id="bsFin" style="display:none"></div>';
+  bossMenuPaint();
+}
+function stopBoss(){
+  if(BS && BS.timer){ clearTimeout(BS.timer); BS.timer = 0; }
+  if(BS) BS.over = true;
+  BS = null;
+}
+function bossMenuPaint(){
+  if(!BS) return;
+  var el = document.getElementById('bsMenu');
+  if(!el) return;
+  el.style.display = '';
+  var topH = document.getElementById('bsTop'); if(topH) topH.style.display = '';
+  var ar = document.getElementById('bsArena'); if(ar) ar.innerHTML = '';
+  var fin = document.getElementById('bsFin'); if(fin) fin.style.display = 'none';
+  var st = loadState(), rec = (st.rec && st.rec.boss) || 0, h = '', i, wins = 0;
+  for(i = 0; i < BOSSES.length; i++){ if(awards(st, 'boss' + BOSSES[i].id)) wins++; }
+  var wl = document.getElementById('bsWins'); if(wl) wl.textContent = wins + '/' + BOSSES.length;
+  var ls = [['cn', '🇨🇳 Китайский'], ['ja', '🇯🇵 Японский'], ['ko', '🇰🇷 Корейский']];
+  h += '<div class="bs-langs">';
+  for(i = 0; i < ls.length; i++){
+    h += '<button class="bs-lang' + (ls[i][0] === BS.lang ? ' on' : '') + '" data-bs-lang="' + ls[i][0] + '">' + ls[i][1] + '</button>';
+  }
+  h += '</div><div class="mg-note">Интервальные повторения в формате рейда: каждая карточка — удар по боссу (−10 HP), ошибка отнимает ♥ и возвращает карточку в конец колоды. ' +
+    'Верные ответы откладывают повтор слова на 1 → 3 → 7 → 14 → 30 дней. Рекорд: <b>' + rec + '</b> очков.</div><div class="gz-cards">';
+  for(i = 0; i < BOSSES.length; i++){
+    var b = BOSSES[i], aw = awards(st, 'boss' + b.id), due = 0;
+    try{ due = bossDueCount(BS.lang, b.lv); }catch(e){}
+    h += '<button class="gz-card bs-bcard" data-bs-fight="' + i + '"><span class="gz-ico">' + b.emoji + '</span>' +
+      '<b>' + esc(b.name) + ' <small class="bs-lv">' + esc(b.sub) + '</small></b>' +
+      '<small>HP ' + BOSS_HP + ' · карточек в рейде: ' + BOSS_CARDS + ' · к повторению сегодня: <b>' + due + '</b></small>' +
+      '<em>' + (aw ? '⚔️ побеждён ×' + aw : '🛡 ещё не побеждён') + '</em></button>';
+  }
+  h += '</div>';
+  el.innerHTML = h;
+}
+function bossSpeak(){
+  if(!BS || BS.over || !BS.cur) return;
+  A.speak(BS.cur.it.info.text, BS.lang);
+}
+function bossOptKey(it, type){
+  return type === 'cn' ? ('t:' + it.info.text) : ('r:' + shortTr(it.w.r));
+}
+function bossPaintStat(){
+  if(!BS) return;
+  var lv = document.getElementById('bsLives'), sc = document.getElementById('bsScore'), cb = document.getElementById('bsCombo');
+  if(lv) lv.innerHTML = '<span class="fg-hearts' + (BS.hearts <= 1 ? ' fg-low' : '') + '">' + livesTxt(BS.hearts, BS.maxHearts) + '</span>';
+  if(sc) sc.textContent = BS.score;
+  if(cb) cb.textContent = '×' + BS.combo;
+  var fl = document.getElementById('bsFightLang');
+  if(fl) fl.textContent = BS.lang === 'cn' ? '🇨🇳 中文' : (BS.lang === 'ja' ? '🇯🇵 日本語' : '🇰🇷 한국어');
+}
+function bossPaintBoss(hit){
+  if(!BS) return;
+  var fill = document.getElementById('bsHpFill'), txt = document.getElementById('bsHpTxt');
+  var pct = Math.max(0, Math.round(100 * BS.hp / BS.maxHp));
+  if(fill){ fill.style.width = pct + '%'; fill.className = BS.hp <= 30 ? 'bs-rage-fill' : ''; }
+  if(txt) txt.textContent = 'HP ' + BS.hp + ' / ' + BS.maxHp;
+  var box = document.getElementById('bsBossBox'), sub = document.getElementById('bsBossSub');
+  if(box) box.className = 'bs-boss' + (BS.hp <= 30 && BS.hp > 0 ? ' bs-rage' : '') + (hit === false ? ' bs-hitme' : (hit === true ? ' bs-hurt' : ''));
+  if(sub) sub.textContent = BS.hp <= 0 ? 'Повержен!' : (BS.hp <= 30 ? '😡 Босс в ярости! Ещё немного!' : (BS.hearts <= 1 ? 'Осторожно! Осталось одно сердце.' : 'Спокойно смотрит на тебя…'));
+}
+function bossFight(bi){
+  if(!BS) return;
+  var b = BOSSES[bi]; if(!b) return;
+  if(BS.timer){ clearTimeout(BS.timer); BS.timer = 0; }
+  var lang = BS.lang, pool = bossPool(lang, b.lv);
+  var menu = document.getElementById('bsMenu'); if(menu) menu.style.display = 'none';
+  var topH = document.getElementById('bsTop'); if(topH) topH.style.display = 'none';
+  var fin = document.getElementById('bsFin'); if(fin) fin.style.display = 'none';
+  var ar = document.getElementById('bsArena'); if(!ar) return;
+  if(pool.length < 4){
+    ar.innerHTML = '<div class="mg-note">Недостаточно слов для этого босса.</div>';
+    return;
+  }
+  var deck = bossDeck(lang, b.lv);
+  BS.menu = false; BS.bossIdx = bi; BS.boss = b; BS.deck = deck; BS.queue = deck.slice();
+  BS.hp = BOSS_HP; BS.maxHp = BOSS_HP; BS.hearts = BOSS_LIVES; BS.maxHearts = BOSS_LIVES;
+  BS.combo = 0; BS.bestCombo = 0; BS.ok = 0; BS.bad = 0; BS.score = 0; BS.graded = {}; BS.lock = true;
+  BS.over = false; BS.fin = false; BS.cur = null;
+  ar.innerHTML =
+    '<div class="mg-head"><button class="icon-btn" data-bs="menu">←</button>' +
+    '<div class="mg-title">' + b.emoji + ' ' + esc(b.name) + '</div>' +
+    '<div class="mg-stat"><span id="bsLives"></span> · ⭐ <b id="bsScore">0</b></div></div>' +
+    '<div class="bs-boss" id="bsBossBox"><div class="bs-boss-emoji" id="bsBossEmoji">' + b.emoji + '</div>' +
+      '<div class="bs-boss-info"><div class="bs-boss-name">' + esc(b.name) + ' <small>' + esc(b.sub) + '</small></div>' +
+      '<div class="bs-hpbar"><i id="bsHpFill" style="width:100%"></i><b id="bsHpTxt">HP ' + BOSS_HP + ' / ' + BOSS_HP + '</b></div>' +
+      '<div class="bs-boss-sub" id="bsBossSub">Спокойно смотрит на тебя…</div></div></div>' +
+    '<div class="bs-strip"><span>Комбо: <b id="bsCombo">×0</b></span><span>Ответов: <b id="bsCardNo">1</b></span><span id="bsFightLang"></span></div>' +
+    '<div class="bs-card" id="bsCard"></div>' +
+    '<div class="bs-toast" id="bsToast"></div>';
+  bossPaintStat();
+  bossPaintBoss();
+  bossNextCard();
+}
+function bossNextCard(){
+  if(!BS || BS.over) return;
+  if(BS.hp <= 0){ bossFinish(true); return; }
+  if(BS.hearts <= 0){ bossFinish(false); return; }
+  if(!BS.queue.length){ bossFinish(true); return; }
+  var card = document.getElementById('bsCard');
+  if(!card) return;
+  var it = BS.queue[0], lang = BS.lang, info = it.info, w = it.w;
+  var types = ['ru', 'cn', 'au'];
+  var type = types[(BS.ok + BS.bad) % 3];
+  var pool = bossPool(lang, BS.boss.lv);
+  var opts = [{it:it, ok:true}], seen = {}, guard = 0;
+  seen[bossOptKey(it, type)] = 1;
+  while(opts.length < 4 && guard < 500){
+    guard++;
+    var c = pool[Math.floor(Math.random() * pool.length)];
+    if(c.w.n === w.n) continue;
+    var kk = bossOptKey(c, type);
+    if(seen[kk]) continue;
+    seen[kk] = 1; opts.push({it:c, ok:false});
+  }
+  opts = shuffle(opts);
+  var correct = 0, i;
+  for(i = 0; i < opts.length; i++) if(opts[i].ok) correct = i;
+  BS.cur = {it:it, type:type, answered:false, opts:opts, correct:correct};
+  var h = '';
+  if(type === 'ru'){
+    h += '<div class="bs-qtype">Как переводится это слово?</div>' +
+      '<div class="bs-prompt"><div class="bs-zh">' + esc(info.text) + '</div><div class="bs-py">' + esc(info.rd) + '</div></div>';
+  }else if(type === 'cn'){
+    h += '<div class="bs-qtype">' + (lang === 'cn' ? 'Выбери иероглифы для перевода:' : 'Выбери слово для перевода:') + '</div>' +
+      '<div class="bs-prompt"><div class="bs-ru">' + esc(shortTr(w.r)) + '</div></div>';
+  }else{
+    h += '<div class="bs-qtype">🎧 Слушай и выбери перевод</div>' +
+      '<div class="bs-prompt"><button class="bs-play" data-bs="say" aria-label="повторить">🔊</button>' +
+      '<div class="bs-audio-hint">Нажми, чтобы повторить слово</div></div>';
+  }
+  h += '<div class="bs-opts">';
+  for(i = 0; i < opts.length; i++){
+    var o = opts[i].it, oi = o.info;
+    if(type === 'cn'){
+      h += '<button class="bs-opt" data-bs-opt="' + i + '"><span class="bs-opt-zh">' + esc(oi.text) + '</span><span class="bs-opt-py">' + esc(oi.rd) + '</span></button>';
+    }else{
+      h += '<button class="bs-opt" data-bs-opt="' + i + '"><span class="bs-opt-ru">' + esc(shortTr(o.w.r)) + '</span></button>';
+    }
+  }
+  h += '</div>';
+  card.innerHTML = h;
+  var cno = document.getElementById('bsCardNo');
+  if(cno) cno.textContent = String(BS.ok + BS.bad + 1);
+  BS.lock = false;
+  if(type === 'au') bossSpeak();
+}
+function bossAnswer(oi){
+  if(!BS || BS.over || BS.lock || BS.fin || !BS.cur || BS.cur.answered) return;
+  var cur = BS.cur, o = cur.opts[oi];
+  if(!o) return;
+  BS.lock = true; cur.answered = true;
+  var it = cur.it, w = it.w, lang = BS.lang, ok = !!o.ok;
+  var btns = document.querySelectorAll('#bsCard .bs-opt'), i;
+  for(i = 0; i < btns.length; i++){
+    btns[i].disabled = true;
+    if(i === cur.correct) btns[i].className = 'bs-opt bs-ok';
+    else if(i === oi) btns[i].className = 'bs-opt bs-bad';
+  }
+  var toast = document.getElementById('bsToast');
+  if(ok){
+    BS.hp = Math.max(0, BS.hp - 10); BS.ok++; BS.combo++;
+    if(BS.combo > BS.bestCombo) BS.bestCombo = BS.combo;
+    BS.score += 10 + Math.min(20, (BS.combo - 1) * 2);
+    learnHit(lang, w, 'boss', true);
+    if(!BS.graded[w.n]){ BS.graded[w.n] = 1; bossSetSrs(lang, w.n, true); }
+    if(toast) toast.innerHTML = '<span class="ok">✓ ' + esc(it.info.text) + ' — ' + esc(shortTr(w.r)) + ' · −10 HP' + (BS.combo > 1 ? ' · комбо ×' + BS.combo : '') + '</span>';
+    blip(true);
+  }else{
+    BS.hearts--; BS.bad++; BS.combo = 0;
+    learnHit(lang, w, 'boss', false); markWeak(w.n, it.info.text, 'boss');
+    if(!BS.graded[w.n]){ BS.graded[w.n] = 1; bossSetSrs(lang, w.n, false); }
+    if(toast) toast.innerHTML = '<span class="bad">✗ ' + esc(it.info.text) + ' — ' + esc(shortTr(w.r)) + ' · босс контратакует!</span>';
+    blip(false);
+  }
+  BS.queue.shift();
+  if(!ok) BS.queue.push(it);
+  bossPaintStat();
+  bossPaintBoss(ok);
+  var self = BS;
+  BS.timer = setTimeout(function(){
+    if(BS !== self || self.over) return;
+    self.timer = 0; self.lock = false;
+    if(self.hp <= 0) bossFinish(true);
+    else if(self.hearts <= 0) bossFinish(false);
+    else bossNextCard();
+  }, ok ? 850 : 1500);
+}
+function bossFinish(win){
+  if(!BS || BS.fin) return;
+  BS.fin = true; BS.over = true; BS.lock = true;
+  if(BS.timer){ clearTimeout(BS.timer); BS.timer = 0; }
+  var b = BS.boss, st = loadState();
+  var rec = saveRec('boss', BS.score, 'max');
+  if(win) addAward('boss' + b.id, 1);
+  gsAdd('boss', BS.ok, BS.bad, {best: rec.best});
+  st = loadState();
+  var card = document.getElementById('bsCard'); if(card) card.innerHTML = '';
+  var toast = document.getElementById('bsToast'); if(toast) toast.innerHTML = '';
+  var weak = weakTop(st, 4);
+  var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
+  var fin = document.getElementById('bsFin');
+  if(fin){
+    fin.style.display = 'block';
+    fin.innerHTML = '<h3>' + (win ? '⚔️ ' + esc(b.name) + ' побеждён!' : '💀 ' + esc(b.name) + ' оказался сильнее') + '</h3>' +
+      '<p>' + (win ? '🎁 +1 победа над боссом (всего побед над ним: ' + awards(st, 'boss' + b.id) + ')' : 'Карточки, где ты ошибся, вернутся в повтор сегодня. Попробуй ещё раз!') +
+      '<br>⭐ Очки: <b>' + BS.score + '</b> · верных ответов: <b>' + BS.ok + '</b> · ошибок: <b>' + BS.bad + '</b> · лучшее комбо: <b>×' + BS.bestCombo + '</b>' +
+      '<br>🏆 Рекорд очков: <b>' + rec.best + '</b>' + (rec.isRec ? ' — новый!' : '') + '</p>' + weakTxt +
+      '<div class="row2"><button class="btn know" data-bs="again">Ещё бой</button>' +
+      '<button class="btn" data-bs="menu">К боссам</button>' +
+      '<button class="btn" data-go="scr-games">В меню</button></div>';
+  }
+  if(win) fanfare(); else blip(false);
+}
+
+/* ================= АУДИРОВАНИЕ-РЕАКЦИЯ =================
+   Звучит китайское слово — за 3 дверями переводы, нужно быстро открыть нужную.
+   Верный ответ: 50 + до 100 очков за скорость + бонус за комбо; ошибка/таймаут: −♥.
+   Каждые 5 верных ответов — новый уровень (таймер короче, пул слов шире).
+   За каждые 8 верных дверей за партию — награда. */
+var ER = null;
+var ER_DOORS = 3, ER_START_LIVES = 3, ER_AWARD_STEP = 8;
+function erNow(){ return (window.performance && window.performance.now) ? window.performance.now() : Date.now(); }
+function earPool(){
+  if(earPool.c) return earPool.c;
+  var raw = [], out = [], seen = {}, i;
+  try{ raw = A.pools(3).cum; }catch(e){ raw = []; }
+  for(i = 0; i < raw.length; i++){
+    var w = raw[i];
+    if(!w || !w.h || !w.p || !w.r) continue;
+    var s = wChars(w);
+    if(!s || seen[s]) continue;
+    seen[s] = 1;
+    out.push(w);
+  }
+  return (earPool.c = out);
+}
+function earTimeLimit(lvl){ return Math.max(3600, 7000 - (lvl - 1) * 420); }
+function startEar(){
+  stopEar();
+  var body = document.getElementById('earBody');
+  if(!body) return;
+  var st0 = loadState(), rec = (st0.rec && st0.rec.ear) || 0;
+  ER = {stage:'intro', score:0, hearts:ER_START_LIVES, maxHearts:ER_START_LIVES, ok:0, bad:0, lvl:1, combo:0, bestCombo:0,
+        used:{}, q:null, lock:true, over:false, fin:false, raf:0, timer:0, rec:rec};
+  body.innerHTML =
+    '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
+    '<div class="mg-title">👂 Аудирование-реакция</div>' +
+    '<div class="mg-stat"><span id="erLives"></span> · ⭐ <b id="erScore">0</b></div></div>' +
+    '<div id="erStage"></div>';
+  earIntroPaint();
+}
+function stopEar(){
+  if(ER){
+    ER.over = true;
+    if(ER.raf) cancelAnimationFrame(ER.raf);
+    if(ER.timer) clearTimeout(ER.timer);
+  }
+  ER = null;
+}
+function earPaintStat(){
+  if(!ER) return;
+  var lv = document.getElementById('erLives'), sc = document.getElementById('erScore');
+  if(lv) lv.innerHTML = '<span class="fg-hearts' + (ER.hearts <= 1 ? ' fg-low' : '') + '">' + livesTxt(ER.hearts, ER.maxHearts) + '</span>';
+  if(sc) sc.textContent = ER.score;
+}
+function earIntroPaint(){
+  if(!ER) return;
+  var st = document.getElementById('erStage');
+  if(!st) return;
+  st.innerHTML = '<div class="er-intro"><div class="er-big">🚪 🚪 🚪</div>' +
+    '<h3>Слышишь слово — успей открыть нужную дверь!</h3>' +
+    '<p>За каждой дверью — перевод китайского слова. Слово звучит сразу, кнопка 🔊 повторит его, а таймер уже идёт. ' +
+    'Чем быстрее ответ — тем больше очков. Ошибка или конец времени отнимают ♥ (их три). ' +
+    'Каждые 5 верных ответов — новый уровень: таймер короче, слова сложнее. За каждые 8 верных дверей — награда!</p>' +
+    '<p class="er-recz">🏆 Рекорд: <b>' + ER.rec + '</b> очков · 🎁 наград за игру: <b>' + awards(loadState(), 'ear') + '</b></p>' +
+    '<button class="btn know er-start" data-er="start">▶ Начать</button></div>';
+  earPaintStat();
+}
+function earStart(){
+  if(!ER) return;
+  ER.score = 0; ER.hearts = ER.maxHearts; ER.ok = 0; ER.bad = 0; ER.lvl = 1; ER.combo = 0; ER.bestCombo = 0;
+  ER.used = {}; ER.q = null; ER.lock = false; ER.over = false; ER.fin = false;
+  if(ER.raf){ cancelAnimationFrame(ER.raf); ER.raf = 0; }
+  if(ER.timer){ clearTimeout(ER.timer); ER.timer = 0; }
+  earNext();
+}
+function earPickWord(){
+  var pool = earPool();
+  if(!pool.length) return null;
+  var usedN = 0;
+  for(var k in ER.used){ if(ER.used.hasOwnProperty(k)) usedN++; }
+  if(usedN >= Math.floor(pool.length * 0.8)) ER.used = {};
+  for(var t = 0; t < 250; t++){
+    var w = pool[Math.floor(Math.random() * pool.length)];
+    if(!w || ER.used[w.n]) continue;
+    return w;
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function earOptLabel(w){ return shortTr(w.r); }
+function earNext(){
+  if(!ER || ER.over) return;
+  if(ER.hearts <= 0){ earFinish(); return; }
+  var w = earPickWord();
+  if(!w){ earFinish(); return; }
+  ER.used[w.n] = 1;
+  ER.lvl = 1 + Math.floor(ER.ok / 5);
+  var pool = earPool(), used = {}, opts = [{w:w, ok:true}];
+  used[earOptLabel(w)] = 1;
+  var poolHi = [];
+  try{ poolHi = A.pools(Math.min(4, 1 + Math.floor(ER.lvl / 2))).cum; }catch(e){}
+  var guard = 0;
+  while(opts.length < ER_DOORS && guard < 600){
+    guard++;
+    var src = (ER.lvl >= 3 && poolHi.length && Math.random() < 0.6) ? poolHi : pool;
+    var c = src[Math.floor(Math.random() * src.length)];
+    if(!c || !c.h || !c.p || !c.r || c.n === w.n) continue;
+    var lb = earOptLabel(c);
+    if(!lb || used[lb]) continue;
+    used[lb] = 1;
+    opts.push({w:c, ok:false});
+  }
+  opts = shuffle(opts);
+  var correct = 0, i;
+  for(i = 0; i < opts.length; i++) if(opts[i].ok) correct = i;
+  var total = earTimeLimit(ER.lvl);
+  ER.q = {w:w, opts:opts, correct:correct, total:total, t0:erNow(), answered:false, timeLeft:total};
+  ER.lock = false;
+  var st = document.getElementById('erStage');
+  if(!st) return;
+  var h = '<div class="er-board">' +
+    '<div class="er-top"><div class="er-lvl"><span>Уровень <b>' + ER.lvl + '</b></span><span id="erCombo">комбо ×' + ER.combo + '</span></div>' +
+      '<div class="er-timebar"><i id="erTimeFill" style="width:100%"></i></div></div>' +
+    '<div class="er-sound"><button class="er-play" data-er="say" aria-label="повторить">🔊</button>' +
+      '<span>Слушай слово и открывай дверь</span></div>' +
+    '<div class="er-doors">';
+  for(i = 0; i < opts.length; i++){
+    h += '<button class="er-door er-c' + i + '" data-er-opt="' + i + '">' +
+      '<span class="er-door-ico">🚪</span>' +
+      '<span class="er-door-label">' + esc(earOptLabel(opts[i].w)) + '</span>' +
+      '<span class="er-door-res"></span></button>';
+  }
+  h += '</div><div class="er-toast" id="erToast">Какая дверь откроется? Слушай!</div></div>';
+  st.innerHTML = h;
+  A.speak(wChars(w), 'cn');
+  earLoop();
+}
+function earLoop(){
+  if(!ER || ER.over || !ER.q || ER.q.answered) return;
+  var q = ER.q, left = Math.max(0, q.total - (erNow() - q.t0));
+  q.timeLeft = left;
+  var fill = document.getElementById('erTimeFill');
+  if(fill){
+    var pct = Math.max(0, Math.min(100, 100 * left / q.total));
+    fill.style.width = pct + '%';
+    fill.className = pct < 30 ? 'er-low' : (pct < 55 ? 'er-mid' : '');
+  }
+  if(left <= 0){ earTimeout(); return; }
+  ER.raf = requestAnimationFrame(earLoop);
+}
+function earClickDoor(oi){
+  if(!ER || ER.over || ER.lock || !ER.q || ER.q.answered) return;
+  var q = ER.q, o = q.opts[oi];
+  if(!o) return;
+  q.answered = true;
+  q.timeLeft = Math.max(0, q.total - (erNow() - q.t0));
+  if(ER.raf){ cancelAnimationFrame(ER.raf); ER.raf = 0; }
+  var doors = document.querySelectorAll('#erStage .er-door'), i;
+  for(i = 0; i < doors.length; i++) doors[i].disabled = true;
+  var btn = doors[oi], toast = document.getElementById('erToast');
+  if(o.ok){
+    var frac = Math.max(0, Math.min(1, q.timeLeft / q.total));
+    var pts = 50 + Math.round(100 * frac);
+    ER.combo++;
+    if(ER.combo > ER.bestCombo) ER.bestCombo = ER.combo;
+    var bonus = Math.min(40, (ER.combo - 1) * 5);
+    ER.score += pts + bonus; ER.ok++;
+    learnHit('cn', q.w, 'ear', true);
+    if(btn){
+      btn.className = 'er-door er-c' + oi + ' er-open';
+      var res = btn.querySelector('.er-door-res');
+      if(res) res.textContent = '✓ +' + (pts + bonus) + ' · ' + wChars(q.w) + ' ' + (q.w.p || '');
+      var ico = btn.querySelector('.er-door-ico'); if(ico) ico.textContent = '✨';
+    }
+    if(toast){ toast.className = 'er-toast ok'; toast.innerHTML = '✓ ' + esc(shortTr(q.w.r)) + ' · +' + (pts + bonus) + ' очков' + (bonus ? ' (комбо +' + bonus + ')' : ''); }
+    blip(true);
+    earPaintStat();
+    var self = ER;
+    ER.timer = setTimeout(function(){
+      if(ER !== self || self.over) return;
+      self.timer = 0; self.lock = false; earNext();
+    }, 950);
+  }else{
+    earWrong(oi);
+  }
+}
+function earWrong(oi){
+  if(!ER || ER.over || !ER.q) return;
+  var q = ER.q;
+  q.answered = true;
+  if(ER.raf){ cancelAnimationFrame(ER.raf); ER.raf = 0; }
+  ER.hearts--; ER.bad++; ER.combo = 0;
+  learnHit('cn', q.w, 'ear', false); markWeak(q.w.n, wChars(q.w), 'ear');
+  var doors = document.querySelectorAll('#erStage .er-door'), i;
+  for(i = 0; i < doors.length; i++){
+    doors[i].disabled = true;
+    if(i === q.correct) doors[i].className = 'er-door er-c' + i + ' er-open';
+    else if(i === oi) doors[i].className = 'er-door er-c' + i + ' er-bad';
+  }
+  var cbtn = doors[q.correct];
+  if(cbtn){
+    var res = cbtn.querySelector('.er-door-res');
+    if(res) res.textContent = wChars(q.w) + ' ' + (q.w.p || '') + ' — ' + shortTr(q.w.r);
+    var ico = cbtn.querySelector('.er-door-ico'); if(ico) ico.textContent = '✨';
+  }
+  var toast = document.getElementById('erToast');
+  if(toast){ toast.className = 'er-toast bad'; toast.innerHTML = (oi < 0 ? '⏰ Время вышло! ' : '✗ Не та дверь! ') + 'Это <b>' + esc(wChars(q.w)) + '</b> (' + esc(q.w.p || '') + ') — ' + esc(shortTr(q.w.r)); }
+  blip(false);
+  earPaintStat();
+  var self = ER;
+  ER.timer = setTimeout(function(){
+    if(ER !== self || self.over) return;
+    self.timer = 0;
+    if(self.hearts <= 0) earFinish();
+    else { self.lock = false; earNext(); }
+  }, 1700);
+}
+function earTimeout(){
+  if(!ER || ER.over || !ER.q || ER.q.answered) return;
+  earWrong(-1);
+}
+function earFinish(){
+  if(!ER || ER.over) return;
+  ER.over = true; ER.lock = true;
+  if(ER.raf){ cancelAnimationFrame(ER.raf); ER.raf = 0; }
+  if(ER.timer){ clearTimeout(ER.timer); ER.timer = 0; }
+  var st = loadState();
+  var aw = Math.floor(ER.ok / ER_AWARD_STEP);
+  if(aw > 0) addAward('ear', aw);
+  var rec = saveRec('ear', ER.score, 'max');
+  gsAdd('ear', ER.ok, ER.bad, {best: rec.best});
+  st = loadState();
+  var stage = document.getElementById('erStage');
+  var weak = weakTop(st, 4);
+  var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
+  if(stage){
+    stage.innerHTML = '<div class="mg-fin er-fin"><h3>💔 Сердца закончились</h3>' +
+      '<p>⭐ Очки: <b>' + ER.score + '</b> · открыто дверей: <b>' + ER.ok + '</b> · ошибок: <b>' + ER.bad + '</b> · лучшее комбо: <b>×' + ER.bestCombo + '</b>' +
+      '<br>' + (aw > 0 ? '🎁 Наград получено: <b>+' + aw + '</b> (за каждые ' + ER_AWARD_STEP + ' верных дверей)' : 'Открой ' + ER_AWARD_STEP + ' верных дверей за партию — получишь награду!') +
+      '<br>🏆 Рекорд: <b>' + rec.best + '</b>' + (rec.isRec ? ' — новый!' : '') + '</p>' + weakTxt +
+      '<div class="row2"><button class="btn know" data-er="again">Ещё раз</button>' +
+      '<button class="btn" data-go="scr-games">В меню</button></div></div>';
+  }
+  earPaintStat();
+  fanfare();
+}
+
 /* ---------------- статистика мини-игр (для экрана «Статистика») ---------------- */
 function statSub(base, key, gs){
   var g = gs && gs[key];
@@ -3208,6 +4485,14 @@ window.INWORDS_GAMES = {
                sub: statSub('очков · рекорд', 'holes', gs)});
     rows.push({ico:'🔎', name:'Сетка иероглифов (CN)', val:rec.grid || 0,
                sub: statSub('очков · рекорд', 'grid', gs) + ' · 🎁 наград: ' + awards(st, 'grid')});
+    rows.push({ico:'💬', name:'Диалог-квест (CN)', val:rec.dlg || 0,
+               sub: statSub('очков · рекорд', 'dlg', gs) + ' · 🎁 наград: ' + awards(st, 'dlg')});
+    rows.push({ico:'🕵️', name:'Детектив (CN)', val:detAwards(st),
+               sub: statSub('🎁 дел раскрыто', 'det', gs)});
+    rows.push({ico:'👹', name:'Карточки-боссы (CN/JP/KR)', val:rec.boss || 0,
+               sub: statSub('очков · рекорд', 'boss', gs) + ' · ⚔️ побед: ' + (function(){ var n = 0; for(var bi = 0; bi < BOSSES.length; bi++) if(awards(st, 'boss' + BOSSES[bi].id)) n++; return n; })() + '/' + BOSSES.length});
+    rows.push({ico:'👂', name:'Аудирование-реакция (CN)', val:rec.ear || 0,
+               sub: statSub('очков · рекорд', 'ear', gs) + ' · 🎁 наград: ' + awards(st, 'ear')});
     var wk = weakTop(st, 3), wkAll = 0, wmap = st.weak || {};
     for(var wkKey in wmap){ if(wmap.hasOwnProperty(wkKey) && wmap[wkKey]) wkAll += (wmap[wkKey].n || 0); }
     rows.push({ico:'🧠', name:'Слабые слова и буквы (все игры)', val:wkAll,
@@ -3258,6 +4543,18 @@ document.addEventListener('click', function(e){
     }else if(v === 'grid'){
       startGrid();
       A.show('scr-grid');
+    }else if(v === 'dlg'){
+      startDlg();
+      A.show('scr-dlg');
+    }else if(v === 'det'){
+      renderDetMenu();
+      A.show('scr-det');
+    }else if(v === 'boss'){
+      startBoss();
+      A.show('scr-boss');
+    }else if(v === 'ear'){
+      startEar();
+      A.show('scr-ear');
     }
     return;
   }
@@ -3395,6 +4692,77 @@ document.addEventListener('click', function(e){
   if(fgc){ fgClickCell(+fgc.getAttribute('data-fg-cell'), fgc); return; }
   var fgb = t.closest('[data-fg]');
   if(fgb){ if(fgb.getAttribute('data-fg') === 'again') startGrid(); return; }
+  // «Диалог-квест»
+  var dlgO = t.closest('[data-dlg-opt]');
+  if(dlgO){ dlgClick(+dlgO.getAttribute('data-dlg-opt')); return; }
+  var dlgB = t.closest('[data-dlg]');
+  if(dlgB){
+    var dlgAct = dlgB.getAttribute('data-dlg');
+    if(dlgAct === 'again') startDlg();
+    else if(dlgAct === 'say') dlgSpeakNpc();
+    return;
+  }
+  // «Детектив»
+  var dtC = t.closest('[data-dt-case]');
+  if(dtC){ detStart(+dtC.getAttribute('data-dt-case')); return; }
+  var dtP = t.closest('[data-dt-place]');
+  if(dtP){ detOpenPlace(+dtP.getAttribute('data-dt-place')); return; }
+  var dtO = t.closest('[data-dt-opt]');
+  if(dtO){ detClickOpt(+dtO.getAttribute('data-dt-opt')); return; }
+  var dtS = t.closest('[data-dt-susp]');
+  if(dtS){ detPickSuspect(dtS.getAttribute('data-dt-susp')); return; }
+  var dtW = t.closest('[data-dt-why]');
+  if(dtW){ detClickWhy(+dtW.getAttribute('data-dt-why')); return; }
+  var dtB = t.closest('[data-dt]');
+  if(dtB){
+    var dtAct = dtB.getAttribute('data-dt');
+    if(dtAct === 'list'){ renderDetMenu(); }
+    else if(dtAct === 'accuse'){ detAccuse(); }
+    else if(dtAct === 'places'){ if(DT){ DT.place = -1; DT.showTr = false; detPaint(); } }
+    else if(dtAct === 'again'){ if(DT) detStart(DT.ci); }
+    else if(dtAct === 'say'){ detClueSound(); }
+    return;
+  }
+  // «Карточки-боссы»
+  var bsL = t.closest('[data-bs-lang]');
+  if(bsL){
+    if(BS && BS.menu){
+      BS.lang = bsL.getAttribute('data-bs-lang');
+      var stBs = loadState(); stBs.bsLang = BS.lang; saveState(stBs);
+      bossMenuPaint();
+    }
+    return;
+  }
+  var bsF = t.closest('[data-bs-fight]');
+  if(bsF){ if(BS && BS.menu) bossFight(+bsF.getAttribute('data-bs-fight')); return; }
+  var bsO = t.closest('[data-bs-opt]');
+  if(bsO){ bossAnswer(+bsO.getAttribute('data-bs-opt')); return; }
+  var bsB = t.closest('[data-bs]');
+  if(bsB){
+    var bsAct = bsB.getAttribute('data-bs');
+    if(bsAct === 'say'){ bossSpeak(); }
+    else if(bsAct === 'menu'){
+      if(BS){
+        if(BS.timer){ clearTimeout(BS.timer); BS.timer = 0; }
+        BS.over = false; BS.fin = false; BS.menu = true; BS.cur = null; BS.lock = true;
+        bossMenuPaint();
+      }
+    }else if(bsAct === 'again'){
+      if(BS && BS.bossIdx !== null && BS.bossIdx !== undefined) bossFight(BS.bossIdx);
+    }
+    return;
+  }
+  // «Аудирование-реакция»
+  var erO = t.closest('[data-er-opt]');
+  if(erO){ earClickDoor(+erO.getAttribute('data-er-opt')); return; }
+  var erB = t.closest('[data-er]');
+  if(erB){
+    var erAct = erB.getAttribute('data-er');
+    if(erAct === 'start'){ earStart(); }
+    else if(erAct === 'again'){ startEar(); earStart(); }
+    else if(erAct === 'say'){ if(ER && ER.q && !ER.q.answered) A.speak(wChars(ER.q.w), 'cn'); }
+    return;
+  }
   // змейка: экранный D-pad (одно нажатие = один шаг)
   var sdb = t.closest('[data-sn-dir]');
   if(sdb){ snMove(sdb.getAttribute('data-sn-dir')); return; }
@@ -3515,6 +4883,10 @@ A.show = function(id){
   if(id !== 'scr-mah') stopMah();
   if(id !== 'scr-holes') stopHoles();
   if(id !== 'scr-grid') stopGrid();
+  if(id !== 'scr-dlg') stopDlg();
+  if(id !== 'scr-det') stopDet();
+  if(id !== 'scr-boss') stopBoss();
+  if(id !== 'scr-ear') stopEar();
   if(id !== 'scr-puzzle' && P && !P.done) P = null;
   return origShow.apply(this, arguments);
 };
