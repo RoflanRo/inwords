@@ -226,6 +226,41 @@
   .stats-table .ans{font-size:11px; color:#888; font-weight:400; margin-top:2px}
   .stats-note{font-size:13px; color:#888; margin:12px 2px; line-height:1.5}
   .stats-h{font-size:17px; font-weight:900; margin:24px 0 10px}
+  /* ---------- выученные слова (статистика) ---------- */
+  .lw-sub{font-size:12px; font-weight:700; color:#7C4DFF; margin-left:6px}
+  .lw-lang{border:3px solid var(--ink); border-radius:14px; background:#fff; box-shadow:4px 4px 0 var(--ink); padding:10px 12px; margin:0 0 14px}
+  .lw-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:15px; font-weight:900; margin-bottom:4px}
+  .lw-head img{width:26px; height:18px; object-fit:cover; border:1.5px solid var(--ink); border-radius:4px}
+  .lw-cnt{margin-left:auto; font-size:12.5px; font-weight:800; color:#555}
+  .lw-cnt b{color:#2E7D32}
+  .lw-empty{font-size:12.5px; color:#888; padding:4px 0 2px; line-height:1.45}
+  .lw-rows{display:flex; flex-direction:column; gap:6px; max-height:360px; overflow:auto; padding:1px 2px 3px 1px; margin-top:6px}
+  .lw-w{border:2px solid #CFD8DC; border-radius:10px; background:#FAFAFA}
+  .lw-w[open]{background:#fff; border-color:#90A4AE}
+  .lw-w.lw-done{border-color:#A5D6A7; background:#F1F8E9}
+  .lw-w summary{list-style:none; cursor:pointer; display:flex; align-items:baseline; gap:7px; padding:7px 9px; flex-wrap:wrap}
+  .lw-w summary::-webkit-details-marker{display:none}
+  .lw-w summary::after{content:'▾'; margin-left:4px; color:#999; font-size:12px}
+  .lw-w[open] summary::after{content:'▴'}
+  .lw-w summary b{font-size:19px; font-weight:900; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; line-height:1.15}
+  .lw-w summary i{font-style:normal; font-size:12px; font-weight:800; color:#7C4DFF; font-family:Arial,sans-serif}
+  .lw-w summary .lw-ru{font-size:12.5px; color:#444; font-weight:700}
+  .lw-w summary em{margin-left:auto; font-style:normal; font-size:11.5px; font-weight:900; color:#E65100; white-space:nowrap}
+  .lw-w.lw-done summary em{color:#2E7D32}
+  .lw-modes{display:flex; flex-wrap:wrap; gap:4px; padding:0 9px 8px}
+  .lw-chip{font-size:10.5px; font-weight:800; border:1.5px solid #CFD8DC; border-radius:7px; padding:2px 6px; background:#fff; color:#666; white-space:nowrap}
+  .lw-chip b{color:#111}
+  .lw-chip.done{border-color:#A5D6A7; background:#E8F5E9; color:#1B5E20}
+  .lw-pop{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:9999; max-width:calc(100vw - 24px);
+    background:#FFFDE7; border:3px solid var(--ink); border-radius:16px; box-shadow:4px 4px 0 var(--ink);
+    padding:11px 16px; display:flex; flex-direction:column; gap:3px; align-items:center; text-align:center;
+    pointer-events:none; animation:lwin .32s ease both}
+  .lw-pop b{font-size:15px; font-weight:900; color:#2E7D32}
+  .lw-pop-main{font-size:16px; font-weight:800; line-height:1.25}
+  .lw-pop-w{font-size:22px; font-weight:900; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif}
+  .lw-pop-main i{font-style:normal; color:#7C4DFF; font-weight:800}
+  .lw-pop small{font-size:11.5px; color:#666}
+  @keyframes lwin{from{opacity:0; transform:translate(-50%,14px)} to{opacity:1; transform:translate(-50%,0)}}
   .btn-mini{border:2px solid var(--ink); border-radius:8px; background:#fff; font-size:12px; font-weight:700; padding:5px 10px; cursor:pointer; box-shadow:2px 2px 0 var(--ink)}
   .btn-mini:active{transform:translate(1px,1px); box-shadow:1px 1px 0 var(--ink)}
   .vstat{font-size:13px; font-weight:900}
@@ -520,6 +555,11 @@
   .jz-wrap{background:#fff; border:3px solid var(--ink); border-radius:14px; box-shadow:4px 4px 0 var(--ink);
     overflow:hidden; max-width:600px; margin:0 auto}
   .jz-wrap canvas{display:block; width:100%; height:auto; touch-action:none}
+  .jz-opts{display:flex; flex-wrap:wrap; gap:8px 12px; justify-content:center; margin:0 auto 10px; max-width:600px}
+  .jz-chk{display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:14px; line-height:1.15;
+    background:#fff; border:2px solid var(--ink); border-radius:10px; padding:7px 11px; box-shadow:2px 2px 0 var(--ink);
+    cursor:pointer; user-select:none; -webkit-user-select:none}
+  .jz-chk input{width:18px; height:18px; accent-color:#7C4DFF; margin:0; cursor:pointer; flex:none}
   .jz-pad{display:flex; justify-content:center; gap:12px; margin:12px 0 4px}
   .mg-pad-jump{background:var(--green); flex:0 1 200px}
   /* змейка */
@@ -535,6 +575,7 @@
   .sn-pad{display:flex; flex-direction:column; align-items:center; gap:8px; margin:10px 0 4px}
   .sn-pad-row{display:flex; gap:10px}
   .sn-pad .mg-pad-btn{width:64px; padding:10px 0; font-size:20px}
+  .sn-pad .sn-rev{width:auto; padding:8px 18px; font-size:16px}
   /* сопоставление */
   #mtBody{display:grid; grid-template-columns:1fr 1fr; gap:12px}
   .mg-mgrid{display:flex; flex-direction:column; gap:8px}
@@ -655,10 +696,28 @@
     font-size:17px; font-weight:900; cursor:pointer; box-shadow:2px 2px 0 var(--ink); transition:transform .08s; color:#111}
   .th-need:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
   .th-need.on{background:var(--ink); color:#fff}
+  .th-diffs{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .th-need.th-diff{font-size:12.5px; padding:9px 2px; line-height:1.15}
+  .th-tp-hint{font-weight:700; font-size:12px; color:#777; letter-spacing:0}
+  .th-tp-top{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:7px}
+  .th-tp-cnt{font-size:13px; font-weight:800; color:#444}
+  .th-tp-clear{font-family:inherit; font-size:12.5px; font-weight:800; border:2px solid var(--ink); border-radius:9px;
+    background:#fff; padding:5px 10px; cursor:pointer; box-shadow:2px 2px 0 var(--ink); flex:none}
+  .th-tp-clear:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .th-tp-list{display:flex; flex-wrap:wrap; gap:6px; max-height:190px; overflow-y:auto; padding:5px 5px 6px;
+    border:2px dashed #B0BEC5; border-radius:11px; background:#FAFAFA}
+  .th-tp-chip{font-family:inherit; font-size:12.5px; font-weight:800; border:2px solid #B0BEC5; border-radius:9px;
+    background:#fff; padding:6px 8px; cursor:pointer; color:#333; text-align:left; line-height:1.2}
+  .th-tp-chip i{font-style:normal; color:#888; font-weight:700; font-size:11.5px}
+  .th-tp-chip.on{background:#EDE7F6; border-color:#5E35B1; color:#311B92; box-shadow:2px 2px 0 #5E35B1}
+  .th-tp-chip.on i{color:#5E35B1}
+  .th-tp-chip.th-tp-shake{animation:pszake .3s}
+  .th-tp-empty{font-size:13px; font-weight:700; color:#B71C1C; padding:6px 4px; line-height:1.4}
   .th-setup-info{font-size:14px; font-weight:700; color:#444; line-height:1.55; background:#F5F5F5; border:2px dashed #B0BEC5;
     border-radius:10px; padding:8px 10px; margin:11px 0 12px}
   .th-setup-info b{color:#111}
   .th-start{width:100%; flex:none; margin:0; font-size:17px; padding:14px 8px}
+  .th-start:disabled{opacity:.45; cursor:not-allowed}
   .th-gear{font-size:12.5px; font-weight:800; padding:7px 9px; border:2px solid var(--ink); border-radius:10px; background:#fff;
     box-shadow:2px 2px 0 var(--ink); cursor:pointer; white-space:nowrap; font-family:inherit; flex:none; color:#111}
   .th-gear:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
@@ -733,7 +792,7 @@
   .fg-hearts{color:#E53935; font-size:16px; letter-spacing:1px; white-space:nowrap}
   .fg-hearts.fg-low{animation:fgpulse .8s infinite}
   @keyframes fgpulse{0%,100%{opacity:1}50%{opacity:.45}}
-  .fg-wrap{max-width:460px; margin:0 auto}
+  .fg-wrap{max-width:520px; margin:0 auto}
   .fg-prompt{background:#fff; border:3px solid var(--ink); border-radius:14px; box-shadow:3px 3px 0 var(--ink);
     padding:9px 10px 10px; margin-bottom:10px; text-align:center}
   .fg-prompt.fg-solved{border-color:#2E7D32; background:#F1F8E9}
@@ -744,23 +803,29 @@
   .fg-slot b{font-size:27px; font-weight:900; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif}
   .fg-slot i{font-style:normal; font-size:11.5px; font-weight:800; color:#7C4DFF; font-family:Arial,sans-serif; margin-top:1px}
   .fg-slot.fg-on{border-style:solid; border-color:#2E7D32; background:#E8F5E9; color:#1B5E20}
-  .fg-gridbox{background:#FFF8E1; border:3px solid var(--ink); border-radius:16px; box-shadow:4px 4px 0 var(--ink); padding:6px}
-  .fg-grid{display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:3px}
-  .fg-cell{aspect-ratio:1; display:flex; align-items:center; justify-content:center; padding:0; min-width:0;
-    border:2px solid #CFD8DC; border-radius:8px; background:#fff; color:#111; cursor:pointer; line-height:1;
-    font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-weight:900; font-size:clamp(15px,5.2vw,25px);
+  .fg-gridbox{background:#FFF8E1; border:2px solid var(--ink); border-radius:14px; box-shadow:3px 3px 0 var(--ink); padding:4px}
+  .fg-grid{display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:2px}
+  .fg-cell{aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:1px 0 0; min-width:0;
+    border:1.5px solid #CFD8DC; border-radius:7px; background:#fff; color:#111; cursor:pointer; line-height:1; overflow:hidden;
     user-select:none; -webkit-user-select:none; transition:transform .06s, background .12s}
+  .fg-cell .fg-hz{display:block; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-weight:900;
+    font-size:clamp(16px,5vw,30px); line-height:1; pointer-events:none}
+  .fg-cell .fg-py{display:block; font-style:normal; font-weight:700; font-family:Arial,sans-serif;
+    font-size:clamp(7px,2.2vw,10.5px); line-height:1.05; color:#7C4DFF; max-width:100%; white-space:nowrap; overflow:hidden; pointer-events:none}
+  .fg-cell .fg-py.fg-long{font-size:clamp(5.6px,1.9vw,9.5px); letter-spacing:-.02em}
   .fg-cell:active{transform:scale(.92)}
   .fg-cell.fg-found{background:#C8E6C9; border-color:#2E7D32; color:#1B5E20; cursor:default; box-shadow:inset 0 0 0 1px #2E7D32}
+  .fg-cell.fg-found .fg-py{color:#4527A0}
   .fg-cell.fg-bad{background:#FFCDD2; border-color:#C62828; color:#B71C1C; animation:pszake .3s}
   .fg-toast{min-height:22px; text-align:center; font-weight:900; font-size:14px; line-height:1.35; margin-top:9px; color:#444; transition:.12s}
   .fg-toast.ok{color:#1B5E20}
   .fg-toast.bad{color:#B71C1C}
   @media (max-width:400px){
     .th-start{font-size:16px; padding:13px 8px}
-    .fg-gridbox{padding:3px; border-width:2px; border-radius:12px; box-shadow:2px 2px 0 var(--ink)}
-    .fg-grid{gap:2px}
-    .fg-cell{border-width:1.5px; border-radius:6px}
+    #scr-grid.screen{padding-left:10px; padding-right:10px}
+    .fg-gridbox{padding:2px; border-width:2px; border-radius:12px; box-shadow:2px 2px 0 var(--ink)}
+    .fg-grid{gap:1.5px}
+    .fg-cell{border-width:1.5px; border-radius:6px; padding:0}
     .fg-prompt{padding:7px 8px 8px; box-shadow:2px 2px 0 var(--ink)}
     .fg-slot{min-width:42px; height:46px}
     .fg-slot b{font-size:23px}
@@ -1464,7 +1529,9 @@ document.addEventListener('click', function(e){
 });
 document.getElementById('resetBtn').addEventListener('click', function(){
   if(confirm('Сбросить весь прогресс изучения?')){
-    store.prog={cn:{},ja:{},ko:{}}; save(); renderMenu(); renderSettings();
+    store.prog={cn:{},ja:{},ko:{}}; save();
+    try{ var G=window.INWORDS_GAMES; if(G && G.learnReset) G.learnReset(); }catch(e){}
+    renderMenu(); renderSettings();
   }
 });
 
@@ -1473,6 +1540,20 @@ function stCell(lang, ex){
   var st=statFor(lang, -1, ex);
   return '<td><span class="num">'+st.learned+'/'+st.total+'</span>'+
     (st.ans? '<div class="ans">верных ответов: '+st.ans+'</div>' : '')+'</td>';
+}
+function lwModesHtml(pe, need){
+  var h='';
+  for(var i=0;i<pe.modes.length;i++){
+    var m=pe.modes[i];
+    h+='<span class="lw-chip'+(m.done?' done':'')+'">'+m.ico+' '+esc(m.name)+' <b>'+m.v+'/'+need+'</b></span>';
+  }
+  return h;
+}
+function lwPlural(n){
+  n=Math.abs(n)%100;
+  if(n%10===1 && n%100!==11) return 'слово';
+  if(n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20)) return 'слова';
+  return 'слов';
 }
 function renderStats(){
   var h='<table class="stats-table"><tr><th>Режим</th>', i, j;
@@ -1497,8 +1578,48 @@ function renderStats(){
      '<div class="stats-note">Слово считается выученным в режиме, если вы в нём ответили верно хотя бы раз. '+
      'Чем чаще одно слово угадывается в разных режимах — тем крепче оно запоминается. '+
      'Строка «Выучено всего» — сколько слов выучено хотя бы в одном режиме.</div>';
-  // ---------- мини-игры (данные берём из games.js) ----------
+  // ---------- выученные слова (20 верных подряд в каждом режиме) ----------
   var G=window.INWORDS_GAMES;
+  h+='<div class="stats-h" id="lwSec">📚 Выученные слова <span class="lw-sub">20 верных подряд в каждом режиме</span></div>'+
+     '<div class="stats-note">Слово становится выученным, когда вы <b>20 раз подряд</b> ответили верно в каждом режиме и каждой мини-игре, где оно встречается (включая написание от руки). '+
+     'Ошибка в этом слове в каком-то режиме сбрасывает его серию только в этом режиме; ошибки в других словах не мешают. '+
+     'Нажмите на слово, чтобы увидеть прогресс по режимам.</div>';
+  var LW = (G && G.learnStats) ? G.learnStats() : null;
+  if(LW && LW.langs){
+    for(i=0;i<LANG_KEYS.length;i++){
+      var lk2=LANG_KEYS[i], lw=LW.langs[lk2]||{learned:[],progress:[],total:0};
+      h+='<div class="lw-lang"><div class="lw-head"><img src="'+LANGS[lk2].flag+'" alt="">'+LANGS[lk2].name+
+         '<span class="lw-cnt"><b>🏅 выучено '+lw.learned.length+'</b> · ⏳ в процессе '+lw.progress.length+' · слов в словаре: '+lw.total+'</span></div>';
+      if(lw.learned.length){
+        h+='<div class="lw-rows">';
+        for(j=0;j<lw.learned.length;j++){
+          var le=lw.learned[j];
+          h+='<details class="lw-w lw-done"><summary><b>'+esc(le.t)+'</b>'+
+             (le.rd?'<i>'+esc(le.rd)+'</i>':'')+
+             (le.r?'<span class="lw-ru">'+esc(le.r)+'</span>':'')+
+             '<em>✓ '+le.done+'/'+le.total+'</em></summary><div class="lw-modes">'+lwModesHtml(le, LW.need)+'</div></details>';
+        }
+        h+='</div>';
+      }else{
+        h+='<div class="lw-empty">Пока нет выученных слов.</div>';
+      }
+      if(lw.progress.length){
+        h+='<div class="lw-empty" style="margin-top:8px"><b>⏳ В процессе:</b> '+lw.progress.length+' '+lwPlural(lw.progress.length)+'</div><div class="lw-rows">';
+        for(j=0;j<lw.progress.length;j++){
+          var pe=lw.progress[j];
+          h+='<details class="lw-w"><summary><b>'+esc(pe.t)+'</b>'+
+             (pe.rd?'<i>'+esc(pe.rd)+'</i>':'')+
+             (pe.r?'<span class="lw-ru">'+esc(pe.r)+'</span>':'')+
+             '<em>'+pe.done+'/'+pe.total+' режимов</em></summary><div class="lw-modes">'+lwModesHtml(pe, LW.need)+'</div></details>';
+        }
+        h+='</div>';
+      }else if(!lw.learned.length){
+        h+='<div class="lw-empty">Слова появятся здесь после первых верных ответов в режимах и мини-играх.</div>';
+      }
+      h+='</div>';
+    }
+  }
+  // ---------- мини-игры (данные берём из games.js) ----------
   if(G && G.stats){
     var gRows=G.stats();
     if(gRows && gRows.length){
@@ -1565,6 +1686,10 @@ document.getElementById('modeAll').addEventListener('change', function(){
 });
 
 /* ---------- progress scheduling ---------- */
+/* «Выученные слова» (games.js): +1 серия за верный ответ слова в режиме, сброс при ошибке */
+function learnNote(lang, n, ex, ok){
+  try{ var G=window.INWORDS_GAMES; if(G && G.learnHit) G.learnHit(lang, n, ex, ok); }catch(e){}
+}
 function scheduleKnow(lang, n, ex){
   var r = rec(lang,n) || {s:0, w:0, c:0, e:{}};
   r.s=(r.s||0)+1; r.c=(r.c||0)+1;
@@ -1576,12 +1701,14 @@ function scheduleKnow(lang, n, ex){
   if(store.review==='mistakes' && r.c>=2){ r.w=0; r.c=0; }   // graduated: two correct in a row
   prog(lang)[n]=r;
   save();
+  if(ex) learnNote(lang, n, ex, true);
 }
-function markWrong(lang, n){
+function markWrong(lang, n, ex){
   var r = rec(lang,n) || {s:0, w:0, c:0, d:today()};
   r.w=(r.w||0)+1; r.c=0; r.d=today();
   prog(lang)[n]=r;
   save();
+  if(ex) learnNote(lang, n, ex, false);
 }
 
 /* ---------- session ---------- */
@@ -1729,10 +1856,10 @@ function flip(){
 }
 function answerCards(act){
   if(!sess || !sess.queue.length) return;
-  var card=sess.queue.shift();
-  if(act==='know'){ scheduleKnow(curLang, card.w.n, 'cards'); sess.know++; }
+  var card=sess.queue.shift(), ex=sess.ex||'cards';
+  if(act==='know'){ scheduleKnow(curLang, card.w.n, ex); sess.know++; }
   else{
-    markWrong(curLang, card.w.n); sess.wrong++;
+    markWrong(curLang, card.w.n, ex); sess.wrong++;
     if(card.again<2){ card.again++; sess.queue.push(card); }
   }
   if(sess.queue.length===0) renderEnd(); else renderCurrent();
@@ -1843,7 +1970,7 @@ function pickOption(i){
       (sess.ex==='dictation'? targetParts(item.w,curLang).main :
       (store.quizDir==='ru2w'? targetParts(item.w,curLang).main : item.w.r)));
     fb.className='fb bad';
-    markWrong(curLang, item.w.n); sess.wrong++;
+    markWrong(curLang, item.w.n, sess.ex); sess.wrong++;
     var rightTxt='';
     for(var k2=0;k2<sess.opts.length;k2++){ if(sess.opts[k2].ok){ rightTxt=sess.opts[k2].t; break; } }
     noteMiss(sess.ex==='sentence' ? item.w.h :
@@ -1945,8 +2072,8 @@ function matchTry(){
     renderMatch();
   }else{
     sess.wrong++;
-    markWrong(curLang, sess.chunk[li].w.n);
-    markWrong(curLang, sess.chunk[ci].w.n);
+    markWrong(curLang, sess.chunk[li].w.n, sess.ex);
+    markWrong(curLang, sess.chunk[ci].w.n, sess.ex);
     noteMiss(targetParts(sess.chunk[li].w, curLang).main,
              sess.chunk[ci].w.r, sess.chunk[li].w.r);
     sess.bad=[li,ci];
@@ -2045,8 +2172,8 @@ function clsSubmit(){
     var o=q.opts[i], sel=!!q.sel[i];
     var btn=document.querySelector('[data-cp="'+i+'"]');
     if(o.ok && sel){ if(btn) btn.classList.add('correct'); scheduleKnow(curLang, o.w.n, 'classifier'); rightN++; any=true; }
-    else if(o.ok && !sel){ if(btn) btn.classList.add('missed'); markWrong(curLang, o.w.n); perfect=false; }
-    else if(!o.ok && sel){ if(btn) btn.classList.add('wrong'); markWrong(curLang, o.w.n); perfect=false; any=true; }
+    else if(o.ok && !sel){ if(btn) btn.classList.add('missed'); markWrong(curLang, o.w.n, 'classifier'); perfect=false; }
+    else if(!o.ok && sel){ if(btn) btn.classList.add('wrong'); markWrong(curLang, o.w.n, 'classifier'); perfect=false; any=true; }
   }
   if(!any) perfect=false;
   if(perfect) sess.know++; else sess.wrong++;
@@ -2392,6 +2519,7 @@ function renderWrite(){
     onProgress:wInfo,
     onMsg:function(t, ok){ var f=document.getElementById('fb'); if(f){ f.textContent=t; f.className='fb '+(ok?'ok':'bad'); } },
     onReject:function(){ if(sess && sess.ex==='write'){ sess.wrong++;
+      learnNote(curLang, item.w.n, 'write', false);
       if(!item._mk){ item._mk=1; noteMiss(item.w.h, 'ошибка при написании', item.w.r); } } },
     onDone:function(){ writeDone(item); }
   });

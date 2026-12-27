@@ -123,6 +123,14 @@ function pools(lv){
   return pools.cache[lv] = {cum:cum, ex: ex.length >= 10 ? ex : cum};
 }
 function pickW(lv, used){
+  // игровой зал может задать «фокусные» слова (те, что уже в процессе изучения)
+  var focus = pools.focus;
+  if(focus && focus.length && Math.random() < 0.7){
+    for(var ft = 0; ft < 10; ft++){
+      var fw = focus[Math.floor(Math.random() * focus.length)], fl = fw ? wlv(fw) : 0;
+      if(fl && fl <= lv && (!used || !used[fw.n])) return fw;
+    }
+  }
   var p = pools(lv);
   var src = (Math.random() < 0.6 && p.ex.length) ? p.ex : p.cum;
   for(var t=0; t<12; t++){

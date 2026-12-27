@@ -29,18 +29,18 @@ scp inwords-backend-v1.tar inwords@104.156.149.194:artifacts/
 # на сервере:
 podman load -i ~/artifacts/inwords-backend-v1.tar
 ```
-Новый тег на каждый релиз (сейчас `v11`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
+Новый тег на каждый релиз (сейчас `v12`, см. `build-image.ps1`: `$outTar` и `RepoTags`).
 Перед сборкой — скопировать свежие файлы: `inwords-deploy\stage.ps1` копирует
 `index.html, data.js, wordwork.js, logo.png, hsk.js, games.js, flags/*` и `server.py`
-из рабочей копии в `<deploy>\www\` и патчит `build-image.ps1` (`v10`→`v11`).
+из рабочей копии в `<deploy>\www\` и патчит `build-image.ps1` (`v11`→`v12`).
 
 ## Переключение юнита (ОБЯЗАТЕЛЬНО!)
 **origin** — `/home/inwords/.config/containers/systemd/inwords-backend.container`:
-- **текущее `Image=`**: `localhost/inwords-backend:v11` (релиз 26.12.2026)
-- **прежнее значение `Image=`**: `localhost/inwords-backend:v10` (для отката; дальше `v9`…`v1`)
+- **текущее `Image=`**: `localhost/inwords-backend:v12` (релиз 27.12.2026)
+- **прежнее значение `Image=`**: `localhost/inwords-backend:v11` (для отката; дальше `v10`…`v1`)
 - `PublishPort=127.0.0.1:18828:8080` — сохранить
 ```bash
-sed -i 's|Image=localhost/inwords-backend:v10|Image=localhost/inwords-backend:v11|' \
+sed -i 's|Image=localhost/inwords-backend:v11|Image=localhost/inwords-backend:v12|' \
   ~/.config/containers/systemd/inwords-backend.container
 systemctl --user daemon-reload
 systemctl --user restart inwords-backend.service
@@ -48,13 +48,13 @@ systemctl --user status inwords-backend.service --no-pager
 ```
 **фронт** — `~/.config/systemd/user/inwords-backend.service` (ExecStart c podman run, тег в команде):
 ```bash
-sed -i 's|localhost/inwords-backend:v10|localhost/inwords-backend:v11|' ~/.config/systemd/user/inwords-backend.service
+sed -i 's|localhost/inwords-backend:v11|localhost/inwords-backend:v12|' ~/.config/systemd/user/inwords-backend.service
 systemctl --user daemon-reload && systemctl --user restart inwords-backend.service
 ```
 
 ## Проверки (обязательны все, на обоих серверах)
 ```bash
-podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v11, Up
+podman ps --format '{{.Image}} {{.Status}}'        # должен быть inwords-backend:v12, Up
 curl -fsS http://127.0.0.1:18828/api/health         # {"status":"ok"}
 curl -fsS https://inwords.pawgram.art/api/health    # {"status":"ok"} (фронт)
 curl -fsS https://inwords.pawgram.art/ | grep -oE '<title>[^<]*|hskbtn'
@@ -63,14 +63,15 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
 Важно: `/api/health` отвечает 200 и у демо — главная страница **обязана** содержать
 `<title>InWords`, `hskbtn` и `logo.png`, иначе это не наш образ.
 Признак кода с фиксами: в index.html есть `.hsk-hl`, `ttsSplit`, `.th-setup`, `.fg-grid`, `.fg-cell`,
-`.pz-snd`, `.mt-pin` и `.mah-py`, в hsk.js — `function wlv`, в games.js — `MT_COLORS`,
-`function thCandidates`, `function fgClickCell`, `HANG_DEMO`, `pinMapFor` и `cnPinyin`.
+`.pz-snd`, `.mt-pin`, `.mah-py`, `.jz-chk`, `.th-diff`, `.th-tp-chip`, `.sn-rev` и `lwSec`,
+в hsk.js — `function wlv`, в games.js — `MT_COLORS`, `function thCandidates`, `function fgClickCell`,
+`function snReverse`, `function cnRu`, `function thSetDiff`, `thPickedTopics`, `HANG_DEMO`, `pinMapFor` и `cnPinyin`.
 Проверка TTS: `curl -fsS 'http://127.0.0.1:18828/api/tts?text=%E5%85%B3%E4%B8%8A&lang=zh-CN' | head -c 4 | od -c`
 → байты вида `377 363 204 304` (mp3 frame, а не HTML).
 
 ## Откат
-Вернуть предыдущий тег (`localhost/inwords-backend:v10`, ещё раньше `v9`…`v1` и `localhost/inwords-demo:v1`),
-затем `daemon-reload` + `restart`.
+Вернуть предыдущий тег (`localhost/inwords-backend:v11`, ещё раньше `v10`…`v1` и `localhost/inwords-demo:v1`),
+затем `daemon-reload` + `restart` (образ `inwords-backend-v11.tar` — в `inwords-deploy`).
 При ошибке: `journalctl --user -u inwords-backend.service -n 50 --no-pager`.
 
 ## Стек приложения
@@ -217,3 +218,43 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
   порядке, проигрыш при 0 жизнях, победа 370 очков и награда, рекорд, статистика) и
   iframe 320/380px без горизонтального скролла. Накат: `sed -i s/v10/v11/g` по файлу
   юнита, затем `systemctl --user daemon-reload && restart`.
+- 27.12.2026: релиз `inwords-backend:v12` (задеплоено на оба сервера) — игровой зал:
+  (1) «Сетка иероглифов» — крупные иероглифы в клетках и фиолетовый пиньинь под каждым
+  (`.fg-cell`, `.fg-hz` + `.fg-py`, `.fg-long` для длинных слогов; `fgSyls`/`fgPinMap`
+  покрывают все 1343 слова/1200 иероглифов пула; на 320–480px без обрезки и наложений).
+  (2) «Выученные слова» (20 верных подряд в каждом режиме/мини-игре, доступной слову):
+  модуль `learnHit/learnInfo/learnStats/learnReset/learnReq` в games.js, данные в
+  `inwords-games-v1` → `learn[lang][text] = {t, rd, r, s:{mode:count}, req, at, doneAt}`;
+  ошибка в этом слове в этом режиме сбрасывает серию только этого режима, первый промах
+  запись не создаёт, выученное слово при ошибке теряет статус (`doneAt=0, lost:true`);
+  обязательные источники: main CN `cards,quiz,sentence,dictation,match,amatch,classifier,write,wordwork`
+  (JP/KR без `sentence`/`wordwork`), доп. CN `jump,snake,gmatch,dress,mah,holes,grid,hskpz`,
+  JP/KR — `dress` при наличии; слова «в процессе» в приоритете подбора (`fgPickWord`,
+  `mtRound`, `snNextWord`, `mahPickWords`, `thPickTopics`, `hsk.js` `pools.focus`/`pickW`);
+  раздел «📚 Выученные слова» в «Статистике» (`#lwSec`, прогресс по 3 языкам и чипам режимов
+  done n/N, свёрнутые details, попап `#lwPop` при 20-м верном ответе), сброс прогресса
+  кнопкой в «Статистике» (`learnReset`). (3) «Змейка»: разворот без потери жизни — кнопка
+  «↩ Развернуться» (`.sn-rev`, `data-sn-dir="rev"`) и нажатие противоположного направления
+  (`snReverse`: хвост становится головой, направление меняется на противоположное).
+  (4) «Прыжки»: галочки «Показывать пиньинь» (по умолчанию вкл) и «Показывать перевод»
+  (`#jzShowPin`/`#jzShowTr`, `.jz-chk`, состояние `st.jz`): пиньинь на поле/плитках и
+  перевод под иероглифами на плитках (`cnRu`/`shortTr`, до 2 строк `jzLines`); после
+  ошибки правильная плитка подсвечивается зелёным с ✓ (`b.reveal`) и тост «✗ Неверно!
+  Правильно: …», вопрос держится ~1.7 с (`revealDelay`), при 0 жизней финал тоже после
+  показа правильного ответа (`J.dying`). (5) «Лунки тем»: выбор сложности
+  `Все / HSK 1–2 / HSK 3–4 / HSK 5–6` (`st.thDiff`, фильтр `thWordDiffOk` по `w.l`;
+  при 5 словах тем: 199 / 59 / 79 / 101; HSK 5–6 × 25 → 0 тем, «Начать» disabled) и выбор
+  конкретных тем (до 6, чипы `.th-tp-chip` `[data-th-pick]`, `st.thTopics`, выбранные темы
+  приоритетны, «🎲 Случайные темы» сбрасывает; неподходящие под новую сложность/число слов
+  темы отбрасываются), сложность показывается в шапке партии. index.html 169496 байт,
+  games.js 174564 байт, hsk.js 37891 байт, server.py 6104 байт; образ
+  `inwords-backend-v12.tar` 50393088 байт, sha256 `ff3a8481…0b317d`, слой `cd0cb05f…ee4db`.
+  Перед переключением проверен тест-контейнером на порту 18829 на обоих серверах
+  (health ok, index 169496, games.js 174564, маркеры `fg-grid/jz-chk/lwSec/sn-rev/th-diff/
+  th-tp-chip` и `snReverse/cnRu/thSetDiff/thPickedTopics`, TTS `fff384c4` для zh-CN, ja-JP,
+  ko-KR). После наката оба сервера и домен отдают v12; в браузере на проде 9 карточек зала,
+  «Прыжки» (галочки, перевод и пиньинь на плитках, подсветка правильного ответа и финал
+  после показа), «Змейка» (разворот кнопкой и противоположным направлением), «Лунки тем»
+  (4 кнопки сложности, 199→59 тем, выбор тем), «Статистика» (`#lwSec`). Локально проверены
+  320/380/400px без горизонтального overflow. Накат: `sed -i s/v11/v12/g` по файлу юнита,
+  затем `systemctl --user daemon-reload && restart`; откат — на `v11`.
