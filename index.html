@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>InWords — карточки для запоминания слов</title>
-<link rel="icon" href="logo.png">
+<link rel="icon" id="favicon" href="logo.png">
 <style>
   :root{
     --cn:#E4002B; --cn-ink:#FFE100;
@@ -29,6 +29,8 @@
   .logo{font-size:46px; font-weight:900; text-align:center; margin:26px 0 2px; letter-spacing:-1px}
 .logo img{max-width:100%; height:auto; max-height:46px; display:inline-block}
   .logo span{color:var(--cn)}
+  .logo.sq{margin:18px 0 4px}
+  .logo.sq img{width:72px; height:72px; max-height:none; object-fit:contain; border-radius:16px}
   .tag{text-align:center; color:#777; margin:0 0 30px; font-size:15px}
   .langs{display:flex; flex-direction:column; gap:16px; margin-bottom:26px}
   .lbtn{
@@ -77,6 +79,28 @@
   .set-group h4{margin:0 0 10px; font-size:16px}
   .set-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0; font-size:14px; font-weight:700; flex-wrap:wrap}
   .set-row .desc{font-size:12px; font-weight:400; color:#888; width:100%; margin-top:-4px}
+  .logo-grid{display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:2px 0 10px}
+  .logo-opt{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:6px; flex:0 0 calc((100% - 20px)/3); min-width:0; padding:9px 5px 7px; border:2px solid var(--ink); border-radius:12px; background:#fff; color:var(--ink); cursor:pointer; font-family:inherit; box-shadow:2px 2px 0 var(--ink); transition:transform .08s}
+  .logo-opt:active{transform:translate(1px,1px); box-shadow:1px 1px 0 var(--ink)}
+  .logo-opt.on{background:#FFF7DC; box-shadow:3px 3px 0 var(--ink)}
+  .logo-opt.wide{flex:0 0 100%; flex-direction:row; justify-content:center; gap:10px; padding:8px 12px}
+  .logo-thumb{height:62px; width:100%; display:flex; align-items:center; justify-content:center; overflow:hidden}
+  .logo-opt.wide .logo-thumb{height:38px; width:auto; max-width:none; flex:1; min-width:0}
+  .logo-thumb img{width:62px; height:62px; max-width:100%; object-fit:contain; display:block}
+  .logo-opt.wide .logo-thumb img{width:100%; height:100%; max-width:100%; max-height:100%; object-fit:contain}
+  .logo-name{font-size:11.5px; font-weight:700; line-height:1.15; text-align:center}
+  .logo-ck{position:absolute; top:4px; right:4px; width:18px; height:18px; border-radius:50%; background:var(--ink); color:#fff; font-size:11px; line-height:18px; text-align:center; font-weight:900}
+  .logo-grid-desc{font-size:12px; font-weight:400; color:#888; display:block; line-height:1.35}
+  @media (min-width:520px){ .logo-opt{flex-basis:calc((100% - 30px)/4)} }
+  @media (max-width:360px){
+    .logo-grid{gap:7px}
+    .logo-opt{flex-basis:calc((100% - 14px)/3); padding:7px 3px 6px; gap:4px}
+    .logo-thumb{height:54px}
+    .logo-thumb img{width:54px; height:54px}
+    .logo-name{font-size:10.5px}
+    .logo-opt.wide .logo-thumb{height:32px}
+    .logo-opt.wide .logo-thumb img{max-height:32px}
+  }
   .danger{width:100%; padding:13px; font-size:15px; font-weight:900; cursor:pointer; border:3px solid var(--ink); border-radius:14px; background:var(--red); color:#fff; box-shadow:4px 4px 0 var(--ink)}
   .danger:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
 
@@ -1112,7 +1136,7 @@
 
 <!-- ============ MENU ============ -->
 <section class="screen active" id="scr-menu">
-  <h1 class="logo"><img src="logo.png" alt="InWords"></h1>
+  <h1 class="logo" id="menuLogo"><img id="menuLogoImg" src="logo.png" alt="InWords"></h1>
   <p class="tag">карточки для запоминания слов</p>
   <div class="langs" id="langList"></div>
   <button class="hskbtn" data-go="scr-hsk">🎯 Пробный тест HSK 3.0<small>уровни 1–6 · 听力 · 阅读 · 书写 — как на настоящем экзамене</small></button>
@@ -1137,6 +1161,11 @@
   <div class="topbar">
     <button class="icon-btn" data-go="scr-menu">←</button>
     <h2>Настройки</h2>
+  </div>
+  <div class="set-group" id="logoGroup">
+    <h4>🎨 Иконка логотипа</h4>
+    <div class="logo-grid" id="logoGrid"></div>
+    <span class="logo-grid-desc">Выбери логотип — он появится в меню и на вкладке браузера. Выбор сохраняется на этом устройстве.</span>
   </div>
   <div class="set-group">
     <h4>📚 Слов в словаре</h4>
@@ -1300,6 +1329,17 @@ var LANGS = {
   ko:{name:'Корейский', flag:'flags/kr.png', cls:'ko', tts:'ko-KR'}
 };
 var LANG_KEYS = ['cn','ja','ko'];
+var LOGOS = [
+  {src:'logo.png',           name:'Классика', sq:false},
+  {src:'logo-inwu-red.png',  name:'INWU (красный)',     sq:true},
+  {src:'logo-inev-red.png',  name:'ИНЕВ (красный)',     sq:true},
+  {src:'logo-blank-red.png', name:'Пузырь (красный)',   sq:true},
+  {src:'logo-red-blue.png',  name:'Пузырь на синем',    sq:true},
+  {src:'logo-blank-pink.png',name:'Пузырь (розовый)',   sq:true},
+  {src:'logo-inev-pink.png', name:'ИНЕВ (розовый)',     sq:true},
+  {src:'logo-inwu-pink.png', name:'INWU (розовый)',     sq:true},
+  {src:'logo-yinyang.png',   name:'Инь-ян',             sq:true}
+];
 var EXERCISES = [
   {v:'cards',      icon:'🃏', name:'Карточки'},
   {v:'quiz',       icon:'❓', name:'Викторина'},
@@ -1316,7 +1356,7 @@ function isMatchEx(ex){ return ex==='match' || ex==='amatch'; }
 /* ---------- state (migrates v1 in place) ---------- */
 function load(){
   var base={prog:{cn:{},ja:{},ko:{}}, limit:300, mode:'single',
-    quizOpts:4, quizDir:'ru2w', review:'normal', autoSpeak:false, exercise:'cards', img:{}, imgv:2};
+    quizOpts:4, quizDir:'ru2w', review:'normal', autoSpeak:false, exercise:'cards', img:{}, imgv:2, logo:'logo.png'};
   try{
     var s=JSON.parse(localStorage.getItem(LS_KEY));
     if(s && s.prog){
@@ -1340,6 +1380,21 @@ function load(){
 }
 var store = load();
 function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(store)); }catch(e){} }
+
+/* ---------- logo (v17) ---------- */
+function logoInfo(src){
+  for(var i=0;i<LOGOS.length;i++){ if(LOGOS[i].src===src) return LOGOS[i]; }
+  return LOGOS[0];
+}
+function applyLogo(){
+  var L=logoInfo(store.logo);
+  var h=document.getElementById('menuLogo');
+  if(h) h.classList.toggle('sq', !!L.sq);
+  var im=document.getElementById('menuLogoImg');
+  if(im){ im.src=L.src; im.alt='InWords'; }
+  var fav=document.getElementById('favicon');
+  if(fav) fav.setAttribute('href', L.src);
+}
 
 /* ---------- helpers ---------- */
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -1788,6 +1843,19 @@ function renderSettings(){
       btns[j].classList.toggle('on', btns[j].getAttribute('data-v')===val);
     }
   }
+  var lg=document.getElementById('logoGrid');
+  if(lg){
+    var curL=logoInfo(store.logo), lh='';
+    for(var gi=0;gi<LOGOS.length;gi++){
+      var L=LOGOS[gi], on=(L.src===curL.src);
+      lh+='<button type="button" class="logo-opt '+(L.sq?'sq':'wide')+(on?' on':'')+'" data-logo="'+L.src+'" aria-pressed="'+(on?'true':'false')+'" title="'+esc(L.name)+'">'+
+        '<span class="logo-thumb"><img src="'+L.src+'" alt=""></span>'+
+        '<span class="logo-name">'+esc(L.name)+'</span>'+
+        (on?'<span class="logo-ck">✓</span>':'')+
+        '</button>';
+    }
+    lg.innerHTML=lh;
+  }
   var vl=document.getElementById('voiceList');
   if(vl){
     var h='<div class="set-row"><span>Озвучка слов</span></div>';
@@ -1805,6 +1873,11 @@ function renderSettings(){
 document.addEventListener('click', function(e){
   var t=e.target.closest('[data-test]'); if(!t) return;
   speak(TTS_TEST[t.getAttribute('data-test')] || '苹果', t.getAttribute('data-test'));
+});
+document.addEventListener('click', function(e){
+  var b=e.target.closest('#logoGrid [data-logo]'); if(!b) return;
+  store.logo=b.getAttribute('data-logo'); save();
+  applyLogo(); renderSettings();
 });
 document.getElementById('resetBtn').addEventListener('click', function(){
   if(confirm('Сбросить весь прогресс изучения?')){
@@ -3209,7 +3282,7 @@ document.addEventListener('keydown', function(e){
   }
 });
 
-renderMenu(); renderSettings();
+applyLogo(); renderMenu(); renderSettings();
 
 /* отладочный доступ к внутренностям: открывать с ?debug=1 */
 if(/[?&]debug=1/.test(location.search)){

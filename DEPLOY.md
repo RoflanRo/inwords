@@ -353,3 +353,27 @@ curl -fsS https://inwords.pawgram.art/api/tts?text=%E5%85%B3%E4%B8%8A\&lang=zh-C
   (все 3 типа вопросов), регресс 13 карточек и «Статистики» (`#lwSec`) на 320/360/400/900px.
   Накат: `sed -i s/v15/v16/g` по файлу юнита, затем `systemctl --user daemon-reload && restart`;
   откат — на `v15`.
+- 28.12.2026: релиз `inwords-backend:v17` (выложен на оба сервера) — добавлены 8 новых иконок логотипа
+  (нарезаны из присланных исходников в `logo-*.png` 256×256: `logo-inwu-red`, `logo-inev-red`,
+  `logo-blank-red`, `logo-red-blue`, `logo-blank-pink`, `logo-inev-pink`, `logo-inwu-pink`,
+  `logo-yinyang`; исходная надпись `logo.png` осталась вариантом «Классика»). В настройках появился
+  блок «🎨 Иконка логотипа» (`#logoGroup`, `#logoGrid`, `.logo-opt`, `.logo-thumb`, `data-logo`):
+  сетка из 9 вариантов с миниатюрами, подписью и галочкой выбранного; выбор хранится в
+  `localStorage` (`inwords-v1`, поле `store.logo`, по умолчанию `logo.png`) и применяется к логотипу
+  в меню (`#menuLogo`/`#menuLogoImg`; для квадратных иконок класс `.logo.sq`, 72×72px) и к favicon
+  (`#favicon`). Неизвестное значение `store.logo` откатывается к «Классике». index.html 197744 байта,
+  games.js 262949 байт, hsk.js 37891 байт, data.js 1884418 байт, server.py 6104 байта; образ
+  `inwords-backend-v17.tar` 50624000 байт, sha256 `13b1daba…171846e4`, слой
+  `2bb09e7468bd36e83c094256e4b001a57c1a641df3bd30a2c7220f4551891487`, config
+  `8f7b0c7498fde512f1fba1cb964ffb3579e53c64178440cd324cb9cb4f8176a7` (`8f7b0c74…4f8176a7`).
+  Перед переключением проверен тест-контейнером на порту 18829 на обоих серверах (health ok,
+  index 197744, games.js 262949, все 8 `logo-*.png` отдаются 200, маркеры
+  `logoGrid/logo-opt/logo-thumb/menuLogo/logo-inwu-red` в index, прежние маркеры v15/v16 на месте,
+  TTS `fff384c4` для zh-CN, ja-JP, ko-KR). После наката оба сервера и домен отдают v17; на проде
+  `https://inwords.pawgram.art` health ok, index 197744, games.js 262949, все 9 логотипов 200,
+  ошибок консоли нет. Локально проверены все 9 вариантов (переключение, сохранение после
+  перезагрузки, логотип в меню и favicon, откат при неизвестном значении), вёрстка 320/360/400/900px
+  без overflow (3 колонки на мобильных, 4 на широких, последняя неполная строка по центру), регресс
+  13 карточек зала и «Статистики» (`#lwSec`), консоль без ошибок. Накат:
+  `sed -i s/v16/v17/g` по файлу юнита, затем `systemctl --user daemon-reload && restart`;
+  откат — на `v16`.
