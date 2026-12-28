@@ -1009,6 +1009,19 @@
   .er-diff.on{background:#EDE7F6; border-color:#7C4DFF; box-shadow:3px 3px 0 #7C4DFF; color:#4527A0}
   .er-diff.on small{color:#4527A0}
   .er-diff:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  /* галочки «что показывать на дверях»: иероглифы / пиньинь / перевод */
+  .er-shows{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:9px}
+  .er-chk{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; background:#fff; color:#78909C;
+    border:2.5px solid #B0BEC5; border-radius:12px; box-shadow:2px 2px 0 #B0BEC5; padding:7px 4px 6px; cursor:pointer;
+    font-family:inherit; transition:.1s; text-align:center}
+  .er-chk-top{display:flex; align-items:center; gap:5px}
+  .er-chk-box{width:17px; height:17px; border:2px solid #90A4AE; border-radius:5px; background:#fff; color:transparent;
+    font-size:11px; font-weight:900; font-style:normal; display:flex; align-items:center; justify-content:center; line-height:1; flex:0 0 auto}
+  .er-chk b{font-size:17px; font-weight:900; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; line-height:1.15}
+  .er-chk small{font-size:11.5px; font-weight:800; line-height:1.15}
+  .er-chk.on{color:#4527A0; border-color:#7C4DFF; box-shadow:2px 2px 0 #7C4DFF; background:#F3EEFF}
+  .er-chk.on .er-chk-box{background:#7C4DFF; border-color:#7C4DFF; color:#fff}
+  .er-chk:active{transform:translate(2px,2px); box-shadow:0 0 0 transparent}
   .er-start{width:100%; font-size:18px; padding:13px 10px; margin-top:4px}
   .er-board{display:flex; flex-direction:column; gap:9px}
   .er-top{background:#fff; border:2px solid var(--ink); border-radius:12px; padding:7px 10px; box-shadow:2px 2px 0 var(--ink)}
@@ -1038,6 +1051,9 @@
   .er-door-zh.er-z4{font-size:clamp(24px,7.4vw,34px); max-width:2.2em}
   .er-door-py{font-size:clamp(13px,3.9vw,16px); font-weight:800; color:#7C4DFF; line-height:1.25; overflow-wrap:anywhere; max-width:100%}
   .er-door-label{font-size:clamp(13px,3.8vw,15px); font-weight:800; line-height:1.25; color:#333; max-width:100%; padding:0 2px; overflow-wrap:break-word; hyphens:auto; -webkit-hyphens:auto}
+  /* если иероглифы скрыты — пиньинь крупнее; если остался только перевод — он тоже крупнее */
+  .er-door-py.er-py-big{font-size:clamp(15px,4.5vw,19px); line-height:1.3; margin-top:6px}
+  .er-door-label.er-lb-big{font-size:clamp(14.5px,4.3vw,18px); line-height:1.3; margin-top:6px}
   .er-door-res{font-size:12.5px; font-weight:900; color:#1B5E20; line-height:1.3; overflow-wrap:anywhere; margin-top:auto; padding-top:2px; min-height:18px}
   .er-wpy{color:#7C4DFF; font-weight:800}
   .er-door.er-open{background:#C8E6C9 !important; border-color:#2E7D32; box-shadow:3px 3px 0 #2E7D32; animation:erpop .3s}
@@ -1076,6 +1092,11 @@
     .er-diff{padding:8px 9px}
     .er-diff b{font-size:14.5px}
     .er-diff small{font-size:11px}
+    .er-shows{gap:5px}
+    .er-chk{padding:6px 2px 5px}
+    .er-chk b{font-size:15.5px}
+    .er-chk small{font-size:10.5px}
+    .er-chk-box{width:15px; height:15px; font-size:10px}
     #scr-dlg .mg-fin .btn, #scr-det .mg-fin .btn, #scr-boss .mg-fin .btn, #scr-ear .mg-fin .btn{flex:1 1 40%; font-size:14px}
   }
 </style>
