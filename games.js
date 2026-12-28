@@ -4167,7 +4167,7 @@ function bossAnswer(oi){
       btns[i].className = 'bs-opt' + (cur.type === 'au' ? ' bs-opt-audio' : '') + ' bs-ok';
       // в вопросе «слово → перевод» показываем иероглифы и пиньинь прямо в верном варианте
       if(cur.type === 'ru'){
-        btns[i].innerHTML += '<span class="bs-opt-py">' + esc(it.info.text) + ' ' + esc(it.info.rd) + '</span>';
+        btns[i].innerHTML += '<span class="bs-opt-py bs-opt-word">' + esc(it.info.text) + ' ' + esc(it.info.rd) + '</span>';
       }
     }
     else if(i === oi) btns[i].className = 'bs-opt' + (cur.type === 'au' ? ' bs-opt-audio' : '') + ' bs-bad';
