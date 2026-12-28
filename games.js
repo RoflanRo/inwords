@@ -284,12 +284,13 @@ function learnSets(){
     arr = A.pools(3).cum;
     for(i = 0; i < arr.length; i++){
       w = arr[i]; s = wChars(w);
-      if(s){ S.jump[s] = 1; S.ear[s] = 1; }
+      if(s){ S.jump[s] = 1; }
     }
+    // «Аудирование-реакция» доступно на всех уровнях HSK 1–6 (3 уровня сложности)
     arr = A.pools(6).cum;
     for(i = 0; i < arr.length; i++){
       w = arr[i]; s = wChars(w);
-      if(s){ S.hskpz[s] = 1; S.boss.cn[s] = 1; }
+      if(s){ S.hskpz[s] = 1; S.boss.cn[s] = 1; S.ear[s] = 1; }
       for(var bl = 0; bl < 2; bl++){
         var blang = bl === 0 ? 'ja' : 'ko';
         var binfo = learnInfo(blang, w);
@@ -836,10 +837,10 @@ function renderGamesMenu(){
     '<b>Детектив</b><small>визуальная новелла: читай китайские улики и раскрой дело</small>' +
     '<em>🎁 дел раскрыто: ' + detAwards(st) + ' из ' + DET_CASES.length + '</em></button>' +
     '<button class="gz-card" data-gz="boss"><span class="gz-ico">👹</span>' +
-    '<b>Карточки-боссы</b><small>интервальные повторения как рейд: 6 боссов HSK 1–6, колода из 10 карточек</small>' +
+    '<b>Карточки-боссы</b><small>интервальные повторения как рейд: 6 боссов HSK 1–6, колода из 10 карточек · озвучка слов</small>' +
     '<em>🏆 рекорд: ' + (rec.boss ? rec.boss + ' очков' : '—') + ' · ⚔️ побед: ' + (function(){ var n = 0; for(var bi = 0; bi < BOSSES.length; bi++) if(awards(st, 'boss' + BOSSES[bi].id)) n++; return n; })() + '/' + BOSSES.length + '</em></button>' +
     '<button class="gz-card" data-gz="ear"><span class="gz-ico">👂</span>' +
-    '<b>Аудирование-реакция</b><small>слышишь слово — быстро открываешь нужную из трёх дверей</small>' +
+    '<b>Аудирование-реакция</b><small>слышишь слово — быстро открываешь нужную из трёх дверей · 3 уровня: HSK 1–2 / 3–4 / 5–6</small>' +
     '<em>🏆 рекорд: ' + (rec.ear ? rec.ear + ' очков' : '—') + ' · 🎁 наград: ' + awards(st, 'ear') + '</em></button>' +
     '</div>';
   el.innerHTML = h;
@@ -4018,7 +4019,7 @@ function bossMenuPaint(){
     h += '<button class="bs-lang' + (ls[i][0] === BS.lang ? ' on' : '') + '" data-bs-lang="' + ls[i][0] + '">' + ls[i][1] + '</button>';
   }
   h += '</div><div class="mg-note">Интервальные повторения в формате рейда: каждая карточка — удар по боссу (−10 HP), ошибка отнимает ♥ и возвращает карточку в конец колоды. ' +
-    'Верные ответы откладывают повтор слова на 1 → 3 → 7 → 14 → 30 дней. Рекорд: <b>' + rec + '</b> очков.</div><div class="gz-cards">';
+    'Верные ответы откладывают повтор слова на 1 → 3 → 7 → 14 → 30 дней. Слово в карточке озвучивается автоматически — кнопка 🔊 повторит его. Рекорд: <b>' + rec + '</b> очков.</div><div class="gz-cards">';
   for(i = 0; i < BOSSES.length; i++){
     var b = BOSSES[i], aw = awards(st, 'boss' + b.id), due = 0;
     try{ due = bossDueCount(BS.lang, b.lv); }catch(e){}
@@ -4033,6 +4034,11 @@ function bossMenuPaint(){
 function bossSpeak(){
   if(!BS || BS.over || !BS.cur) return;
   A.speak(BS.cur.it.info.text, BS.lang);
+}
+/* слово карточки для подсказки/фидбека: иероглифы + пиньинь/чтение + перевод */
+function bossWordLabel(it){
+  var inf = it.info;
+  return esc(inf.text) + (inf.rd ? ' <span class="bs-toast-py">' + esc(inf.rd) + '</span>' : '') + ' — ' + esc(shortTr(it.w.r));
 }
 function bossOptKey(it, type){
   return type === 'cn' ? ('t:' + it.info.text) : ('r:' + shortTr(it.w.r));
@@ -4117,7 +4123,9 @@ function bossNextCard(){
   var h = '';
   if(type === 'ru'){
     h += '<div class="bs-qtype">Как переводится это слово?</div>' +
-      '<div class="bs-prompt"><div class="bs-zh">' + esc(info.text) + '</div><div class="bs-py">' + esc(info.rd) + '</div></div>';
+      '<div class="bs-prompt"><div class="bs-zh">' + esc(info.text) + '</div>' +
+      '<div class="bs-pyrow"><span class="bs-py">' + esc(info.rd) + '</span>' +
+      '<button class="bs-say" data-bs="say" aria-label="повторить слово" title="повторить слово">🔊</button></div></div>';
   }else if(type === 'cn'){
     h += '<div class="bs-qtype">' + (lang === 'cn' ? 'Выбери иероглифы для перевода:' : 'Выбери слово для перевода:') + '</div>' +
       '<div class="bs-prompt"><div class="bs-ru">' + esc(shortTr(w.r)) + '</div></div>';
@@ -4131,6 +4139,9 @@ function bossNextCard(){
     var o = opts[i].it, oi = o.info;
     if(type === 'cn'){
       h += '<button class="bs-opt" data-bs-opt="' + i + '"><span class="bs-opt-zh">' + esc(oi.text) + '</span><span class="bs-opt-py">' + esc(oi.rd) + '</span></button>';
+    }else if(type === 'au'){
+      // аудио-вопрос: к русскому переводу добавляем иероглифы и пиньинь — так слово лучше запоминается
+      h += '<button class="bs-opt bs-opt-audio" data-bs-opt="' + i + '"><span class="bs-opt-zh">' + esc(oi.text) + '</span><span class="bs-opt-py">' + esc(oi.rd) + '</span><span class="bs-opt-ru">' + esc(shortTr(o.w.r)) + '</span></button>';
     }else{
       h += '<button class="bs-opt" data-bs-opt="' + i + '"><span class="bs-opt-ru">' + esc(shortTr(o.w.r)) + '</span></button>';
     }
@@ -4140,7 +4151,8 @@ function bossNextCard(){
   var cno = document.getElementById('bsCardNo');
   if(cno) cno.textContent = String(BS.ok + BS.bad + 1);
   BS.lock = false;
-  if(type === 'au') bossSpeak();
+  // озвучка: слово звучит сразу, как только карточка появилась (кроме перевода ru→слово, где ответ озвучивается после выбора)
+  if(type === 'au' || type === 'ru') bossSpeak();
 }
 function bossAnswer(oi){
   if(!BS || BS.over || BS.lock || BS.fin || !BS.cur || BS.cur.answered) return;
@@ -4151,8 +4163,14 @@ function bossAnswer(oi){
   var btns = document.querySelectorAll('#bsCard .bs-opt'), i;
   for(i = 0; i < btns.length; i++){
     btns[i].disabled = true;
-    if(i === cur.correct) btns[i].className = 'bs-opt bs-ok';
-    else if(i === oi) btns[i].className = 'bs-opt bs-bad';
+    if(i === cur.correct){
+      btns[i].className = 'bs-opt' + (cur.type === 'au' ? ' bs-opt-audio' : '') + ' bs-ok';
+      // в вопросе «слово → перевод» показываем иероглифы и пиньинь прямо в верном варианте
+      if(cur.type === 'ru'){
+        btns[i].innerHTML += '<span class="bs-opt-py">' + esc(it.info.text) + ' ' + esc(it.info.rd) + '</span>';
+      }
+    }
+    else if(i === oi) btns[i].className = 'bs-opt' + (cur.type === 'au' ? ' bs-opt-audio' : '') + ' bs-bad';
   }
   var toast = document.getElementById('bsToast');
   if(ok){
@@ -4161,15 +4179,17 @@ function bossAnswer(oi){
     BS.score += 10 + Math.min(20, (BS.combo - 1) * 2);
     learnHit(lang, w, 'boss', true);
     if(!BS.graded[w.n]){ BS.graded[w.n] = 1; bossSetSrs(lang, w.n, true); }
-    if(toast) toast.innerHTML = '<span class="ok">✓ ' + esc(it.info.text) + ' — ' + esc(shortTr(w.r)) + ' · −10 HP' + (BS.combo > 1 ? ' · комбо ×' + BS.combo : '') + '</span>';
+    if(toast) toast.innerHTML = '<span class="ok">✓ ' + bossWordLabel(it) + ' · −10 HP' + (BS.combo > 1 ? ' · комбо ×' + BS.combo : '') + '</span>';
     blip(true);
   }else{
     BS.hearts--; BS.bad++; BS.combo = 0;
     learnHit(lang, w, 'boss', false); markWeak(w.n, it.info.text, 'boss');
     if(!BS.graded[w.n]){ BS.graded[w.n] = 1; bossSetSrs(lang, w.n, false); }
-    if(toast) toast.innerHTML = '<span class="bad">✗ ' + esc(it.info.text) + ' — ' + esc(shortTr(w.r)) + ' · босс контратакует!</span>';
+    if(toast) toast.innerHTML = '<span class="bad">✗ ' + bossWordLabel(it) + ' · босс контратакует!</span>';
     blip(false);
   }
+  // озвучка ответа после выбора — слово звучит в любом типе вопроса
+  A.speak(it.info.text, lang);
   BS.queue.shift();
   if(!ok) BS.queue.push(it);
   bossPaintStat();
@@ -4211,17 +4231,40 @@ function bossFinish(win){
 }
 
 /* ================= АУДИРОВАНИЕ-РЕАКЦИЯ =================
-   Звучит китайское слово — за 3 дверями переводы, нужно быстро открыть нужную.
+   Звучит китайское слово — на 3 дверях крупно написаны иероглифы, пиньинь и перевод,
+   нужно быстро открыть нужную дверь. Три уровня сложности: Легко (HSK 1–2),
+   Средне (HSK 3–4), Сложно (HSK 5–6); выбор хранится в st.erDiff.
    Верный ответ: 50 + до 100 очков за скорость + бонус за комбо; ошибка/таймаут: −♥.
-   Каждые 5 верных ответов — новый уровень (таймер короче, пул слов шире).
+   Каждые 5 верных ответов — новый уровень (таймер короче).
    За каждые 8 верных дверей за партию — награда. */
 var ER = null;
 var ER_DOORS = 3, ER_START_LIVES = 3, ER_AWARD_STEP = 8;
+var ER_DIFFS = [
+  {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
+  {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
+  {name:'Сложно', sub:'HSK 5–6', ico:'🔴'}
+];
 function erNow(){ return (window.performance && window.performance.now) ? window.performance.now() : Date.now(); }
-function earPool(){
-  if(earPool.c) return earPool.c;
+function earDiff(d){
+  d = +d;
+  return (d === 1 || d === 2) ? d : 0;
+}
+/* пул слов для выбранной сложности: 0 — HSK 1–2, 1 — HSK 3–4, 2 — HSK 5–6 */
+function earPoolFor(diff){
+  diff = earDiff(diff);
+  earPoolFor.c = earPoolFor.c || {};
+  if(earPoolFor.c[diff]) return earPoolFor.c[diff];
   var raw = [], out = [], seen = {}, i;
-  try{ raw = A.pools(3).cum; }catch(e){ raw = []; }
+  try{
+    if(diff === 0){
+      raw = A.pools(2).cum;
+    }else{
+      var hiLv = diff === 1 ? 4 : 6, loLv = diff === 1 ? 2 : 4;
+      var hi = A.pools(hiLv).cum, lo = A.pools(loLv).cum, lowSet = {};
+      for(i = 0; i < lo.length; i++) lowSet[lo[i].n] = 1;
+      for(i = 0; i < hi.length; i++) if(!lowSet[hi[i].n]) raw.push(hi[i]);
+    }
+  }catch(e){ raw = []; }
   for(i = 0; i < raw.length; i++){
     var w = raw[i];
     if(!w || !w.h || !w.p || !w.r) continue;
@@ -4230,7 +4273,8 @@ function earPool(){
     seen[s] = 1;
     out.push(w);
   }
-  return (earPool.c = out);
+  if(!out.length && diff > 0) return earPoolFor(diff - 1);
+  return (earPoolFor.c[diff] = out);
 }
 function earTimeLimit(lvl){ return Math.max(3600, 7000 - (lvl - 1) * 420); }
 function startEar(){
@@ -4238,7 +4282,7 @@ function startEar(){
   var body = document.getElementById('earBody');
   if(!body) return;
   var st0 = loadState(), rec = (st0.rec && st0.rec.ear) || 0;
-  ER = {stage:'intro', score:0, hearts:ER_START_LIVES, maxHearts:ER_START_LIVES, ok:0, bad:0, lvl:1, combo:0, bestCombo:0,
+  ER = {stage:'intro', diff:earDiff(st0.erDiff), score:0, hearts:ER_START_LIVES, maxHearts:ER_START_LIVES, ok:0, bad:0, lvl:1, combo:0, bestCombo:0,
         used:{}, q:null, lock:true, over:false, fin:false, raf:0, timer:0, rec:rec};
   body.innerHTML =
     '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
@@ -4265,25 +4309,36 @@ function earIntroPaint(){
   if(!ER) return;
   var st = document.getElementById('erStage');
   if(!st) return;
-  st.innerHTML = '<div class="er-intro"><div class="er-big">🚪 🚪 🚪</div>' +
+  ER.stage = 'intro';
+  var stt = loadState(), cur = earDiff(ER.diff), h = '', i;
+  h += '<div class="er-intro"><div class="er-big">🚪 🚪 🚪</div>' +
     '<h3>Слышишь слово — успей открыть нужную дверь!</h3>' +
-    '<p>За каждой дверью — перевод китайского слова. Слово звучит сразу, кнопка 🔊 повторит его, а таймер уже идёт. ' +
-    'Чем быстрее ответ — тем больше очков. Ошибка или конец времени отнимают ♥ (их три). ' +
-    'Каждые 5 верных ответов — новый уровень: таймер короче, слова сложнее. За каждые 8 верных дверей — награда!</p>' +
-    '<p class="er-recz">🏆 Рекорд: <b>' + ER.rec + '</b> очков · 🎁 наград за игру: <b>' + awards(loadState(), 'ear') + '</b></p>' +
+    '<p>На каждой двери крупно написаны иероглифы, пиньинь и перевод. Услышь слово и быстро открой дверь, где оно написано: ' +
+    'чем быстрее ответ — тем больше очков (🔊 повторит слово). Ошибка или конец времени отнимают ♥ (их три). ' +
+    'Каждые 5 верных ответов — новый уровень (таймер короче), за каждые 8 верных дверей — награда!</p>' +
+    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs">';
+  for(i = 0; i < ER_DIFFS.length; i++){
+    var d = ER_DIFFS[i], cnt = 0;
+    try{ cnt = earPoolFor(i).length; }catch(e){}
+    h += '<button class="er-diff' + (i === cur ? ' on' : '') + '" data-er-diff="' + i + '">' +
+      '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' слов</small></button>';
+  }
+  h += '</div>' +
+    '<p class="er-recz">🏆 Рекорд: <b>' + ER.rec + '</b> очков · 🎁 наград за игру: <b>' + awards(stt, 'ear') + '</b></p>' +
     '<button class="btn know er-start" data-er="start">▶ Начать</button></div>';
+  st.innerHTML = h;
   earPaintStat();
 }
 function earStart(){
   if(!ER) return;
   ER.score = 0; ER.hearts = ER.maxHearts; ER.ok = 0; ER.bad = 0; ER.lvl = 1; ER.combo = 0; ER.bestCombo = 0;
-  ER.used = {}; ER.q = null; ER.lock = false; ER.over = false; ER.fin = false;
+  ER.used = {}; ER.q = null; ER.lock = false; ER.over = false; ER.fin = false; ER.stage = 'play';
   if(ER.raf){ cancelAnimationFrame(ER.raf); ER.raf = 0; }
   if(ER.timer){ clearTimeout(ER.timer); ER.timer = 0; }
   earNext();
 }
 function earPickWord(){
-  var pool = earPool();
+  var pool = earPoolFor(ER.diff);
   if(!pool.length) return null;
   var usedN = 0;
   for(var k in ER.used){ if(ER.used.hasOwnProperty(k)) usedN++; }
@@ -4303,15 +4358,12 @@ function earNext(){
   if(!w){ earFinish(); return; }
   ER.used[w.n] = 1;
   ER.lvl = 1 + Math.floor(ER.ok / 5);
-  var pool = earPool(), used = {}, opts = [{w:w, ok:true}];
+  var pool = earPoolFor(ER.diff), used = {}, opts = [{w:w, ok:true}];
   used[earOptLabel(w)] = 1;
-  var poolHi = [];
-  try{ poolHi = A.pools(Math.min(4, 1 + Math.floor(ER.lvl / 2))).cum; }catch(e){}
   var guard = 0;
   while(opts.length < ER_DOORS && guard < 600){
     guard++;
-    var src = (ER.lvl >= 3 && poolHi.length && Math.random() < 0.6) ? poolHi : pool;
-    var c = src[Math.floor(Math.random() * src.length)];
+    var c = pool[Math.floor(Math.random() * pool.length)];
     if(!c || !c.h || !c.p || !c.r || c.n === w.n) continue;
     var lb = earOptLabel(c);
     if(!lb || used[lb]) continue;
@@ -4326,22 +4378,30 @@ function earNext(){
   ER.lock = false;
   var st = document.getElementById('erStage');
   if(!st) return;
+  var df = ER_DIFFS[earDiff(ER.diff)];
   var h = '<div class="er-board">' +
-    '<div class="er-top"><div class="er-lvl"><span>Уровень <b>' + ER.lvl + '</b></span><span id="erCombo">комбо ×' + ER.combo + '</span></div>' +
+    '<div class="er-top"><div class="er-lvl"><span>Ур. <b>' + ER.lvl + '</b> · ' + df.ico + ' ' + df.name + '</span><span id="erCombo">комбо ×' + ER.combo + '</span></div>' +
       '<div class="er-timebar"><i id="erTimeFill" style="width:100%"></i></div></div>' +
     '<div class="er-sound"><button class="er-play" data-er="say" aria-label="повторить">🔊</button>' +
       '<span>Слушай слово и открывай дверь</span></div>' +
     '<div class="er-doors">';
   for(i = 0; i < opts.length; i++){
+    var ow = opts[i].w, oz = wChars(ow), zl = oz.length;
+    var zcls = zl <= 1 ? ' er-z1' : (zl === 2 ? ' er-z2' : (zl === 3 ? ' er-z3' : ' er-z4'));
     h += '<button class="er-door er-c' + i + '" data-er-opt="' + i + '">' +
       '<span class="er-door-ico">🚪</span>' +
-      '<span class="er-door-label">' + esc(earOptLabel(opts[i].w)) + '</span>' +
+      '<span class="er-door-zh' + zcls + '">' + esc(oz) + '</span>' +
+      '<span class="er-door-py">' + esc(ow.p || '') + '</span>' +
+      '<span class="er-door-label">' + esc(earOptLabel(ow)) + '</span>' +
       '<span class="er-door-res"></span></button>';
   }
   h += '</div><div class="er-toast" id="erToast">Какая дверь откроется? Слушай!</div></div>';
   st.innerHTML = h;
   A.speak(wChars(w), 'cn');
   earLoop();
+}
+function earWordLabel(w){
+  return '<b>' + esc(wChars(w)) + '</b>' + (w.p ? ' <span class="er-wpy">' + esc(w.p) + '</span>' : '') + ' — ' + esc(shortTr(w.r));
 }
 function earLoop(){
   if(!ER || ER.over || !ER.q || ER.q.answered) return;
@@ -4377,10 +4437,10 @@ function earClickDoor(oi){
     if(btn){
       btn.className = 'er-door er-c' + oi + ' er-open';
       var res = btn.querySelector('.er-door-res');
-      if(res) res.textContent = '✓ +' + (pts + bonus) + ' · ' + wChars(q.w) + ' ' + (q.w.p || '');
+      if(res) res.textContent = '✓ +' + (pts + bonus);
       var ico = btn.querySelector('.er-door-ico'); if(ico) ico.textContent = '✨';
     }
-    if(toast){ toast.className = 'er-toast ok'; toast.innerHTML = '✓ ' + esc(shortTr(q.w.r)) + ' · +' + (pts + bonus) + ' очков' + (bonus ? ' (комбо +' + bonus + ')' : ''); }
+    if(toast){ toast.className = 'er-toast ok'; toast.innerHTML = '✓ ' + earWordLabel(q.w) + ' · +' + (pts + bonus) + ' очков' + (bonus ? ' (комбо +' + bonus + ')' : ''); }
     blip(true);
     earPaintStat();
     var self = ER;
@@ -4408,11 +4468,11 @@ function earWrong(oi){
   var cbtn = doors[q.correct];
   if(cbtn){
     var res = cbtn.querySelector('.er-door-res');
-    if(res) res.textContent = wChars(q.w) + ' ' + (q.w.p || '') + ' — ' + shortTr(q.w.r);
+    if(res) res.textContent = '✓ верно';
     var ico = cbtn.querySelector('.er-door-ico'); if(ico) ico.textContent = '✨';
   }
   var toast = document.getElementById('erToast');
-  if(toast){ toast.className = 'er-toast bad'; toast.innerHTML = (oi < 0 ? '⏰ Время вышло! ' : '✗ Не та дверь! ') + 'Это <b>' + esc(wChars(q.w)) + '</b> (' + esc(q.w.p || '') + ') — ' + esc(shortTr(q.w.r)); }
+  if(toast){ toast.className = 'er-toast bad'; toast.innerHTML = (oi < 0 ? '⏰ Время вышло! ' : '✗ Не та дверь! ') + 'Это ' + earWordLabel(q.w); }
   blip(false);
   earPaintStat();
   var self = ER;
@@ -4429,7 +4489,7 @@ function earTimeout(){
 }
 function earFinish(){
   if(!ER || ER.over) return;
-  ER.over = true; ER.lock = true;
+  ER.over = true; ER.lock = true; ER.stage = 'fin';
   if(ER.raf){ cancelAnimationFrame(ER.raf); ER.raf = 0; }
   if(ER.timer){ clearTimeout(ER.timer); ER.timer = 0; }
   var st = loadState();
@@ -4441,12 +4501,15 @@ function earFinish(){
   var stage = document.getElementById('erStage');
   var weak = weakTop(st, 4);
   var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
+  var df = ER_DIFFS[earDiff(ER.diff)];
   if(stage){
     stage.innerHTML = '<div class="mg-fin er-fin"><h3>💔 Сердца закончились</h3>' +
-      '<p>⭐ Очки: <b>' + ER.score + '</b> · открыто дверей: <b>' + ER.ok + '</b> · ошибок: <b>' + ER.bad + '</b> · лучшее комбо: <b>×' + ER.bestCombo + '</b>' +
+      '<p>' + df.ico + ' Сложность: <b>' + df.name + '</b> (' + df.sub + ')' +
+      '<br>⭐ Очки: <b>' + ER.score + '</b> · открыто дверей: <b>' + ER.ok + '</b> · ошибок: <b>' + ER.bad + '</b> · лучшее комбо: <b>×' + ER.bestCombo + '</b>' +
       '<br>' + (aw > 0 ? '🎁 Наград получено: <b>+' + aw + '</b> (за каждые ' + ER_AWARD_STEP + ' верных дверей)' : 'Открой ' + ER_AWARD_STEP + ' верных дверей за партию — получишь награду!') +
       '<br>🏆 Рекорд: <b>' + rec.best + '</b>' + (rec.isRec ? ' — новый!' : '') + '</p>' + weakTxt +
       '<div class="row2"><button class="btn know" data-er="again">Ещё раз</button>' +
+      '<button class="btn" data-er="intro">Сменить сложность</button>' +
       '<button class="btn" data-go="scr-games">В меню</button></div></div>';
   }
   earPaintStat();
@@ -4755,11 +4818,21 @@ document.addEventListener('click', function(e){
   // «Аудирование-реакция»
   var erO = t.closest('[data-er-opt]');
   if(erO){ earClickDoor(+erO.getAttribute('data-er-opt')); return; }
+  var erD = t.closest('[data-er-diff]');
+  if(erD){
+    if(ER && ER.stage === 'intro'){
+      ER.diff = earDiff(erD.getAttribute('data-er-diff'));
+      var stEr = loadState(); stEr.erDiff = ER.diff; saveState(stEr);
+      earIntroPaint();
+    }
+    return;
+  }
   var erB = t.closest('[data-er]');
   if(erB){
     var erAct = erB.getAttribute('data-er');
     if(erAct === 'start'){ earStart(); }
     else if(erAct === 'again'){ startEar(); earStart(); }
+    else if(erAct === 'intro'){ startEar(); }
     else if(erAct === 'say'){ if(ER && ER.q && !ER.q.answered) A.speak(wChars(ER.q.w), 'cn'); }
     return;
   }
