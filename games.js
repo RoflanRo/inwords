@@ -211,7 +211,7 @@ var LEARN_MAIN = {
   ja: ['cards','quiz','dictation','match','amatch','classifier','write'],
   ko: ['cards','quiz','dictation','match','amatch','classifier','write']
 };
-var LEARN_EXTRA_CN = ['jump','snake','gmatch','dress','mah','holes','grid','hskpz','dlg','det','ear','jenga','boss'];
+var LEARN_EXTRA_CN = ['jump','snake','gmatch','dress','mah','holes','grid','hskpz','dlg','det','ear','jenga','trio','boss'];
 var LEARN_MODE_META = {
   cards:['🃏','Карточки'], quiz:['❓','Викторина'], sentence:['🔍','В предложении'],
   dictation:['🎧','Диктовка'], match:['🔗','Сопоставление'], amatch:['🔊','Аудио-викторина'],
@@ -220,7 +220,7 @@ var LEARN_MODE_META = {
   dress:['👕','Одень героя'], mah:['🀄','Маджонг-слова'], holes:['🕳️','Лунки тем'],
   grid:['🔎','Сетка иероглифов'], hskpz:['🧩','Пазлы HSK'],
   dlg:['💬','Диалог-квест'], det:['🕵️','Детектив'], boss:['👹','Карточки-боссы'],
-  ear:['👂','Аудирование-реакция'], jenga:['🧱','Слово-дженга']
+  ear:['👂','Аудирование-реакция'], jenga:['🧱','Слово-дженга'], trio:['🎯','Трио']
 };
 var learnByN = null;
 function learnWordByN(n){
@@ -269,7 +269,7 @@ function learnInfo(lang, ref, meta){
 var learnSetsCache = null;
 function learnSets(){
   if(learnSetsCache) return learnSetsCache;
-  var S = {gmatch:{}, snake:{}, mah:{}, jump:{}, grid:{}, holes:{}, hskpz:{}, dlg:{}, det:{}, ear:{}, jenga:{},
+  var S = {gmatch:{}, snake:{}, mah:{}, jump:{}, grid:{}, holes:{}, hskpz:{}, dlg:{}, det:{}, ear:{}, jenga:{}, trio:{},
            boss:{cn:{}, ja:{}, ko:{}}, dress:{cn:{}, ja:{}, ko:{}}};
   var i, w, s, arr;
   try{
@@ -290,7 +290,7 @@ function learnSets(){
     arr = A.pools(6).cum;
     for(i = 0; i < arr.length; i++){
       w = arr[i]; s = wChars(w);
-      if(s){ S.hskpz[s] = 1; S.boss.cn[s] = 1; S.ear[s] = 1; S.jenga[s] = 1; }
+      if(s){ S.hskpz[s] = 1; S.boss.cn[s] = 1; S.ear[s] = 1; S.jenga[s] = 1; S.trio[s] = 1; }
       for(var bl = 0; bl < 2; bl++){
         var blang = bl === 0 ? 'ja' : 'ko';
         var binfo = learnInfo(blang, w);
@@ -845,6 +845,9 @@ function renderGamesMenu(){
     '<button class="gz-card" data-gz="jenga"><span class="gz-ico">🧱</span>' +
     '<b>Слово-дженга</b><small>верный ответ — новый блок наверх, ошибка — башня шатается · слова из твоих ошибок и повторений</small>' +
     '<em>🏆 рекорд: ' + (rec.jenga ? rec.jenga + ' блоков' : '—') + ' · 🎁 наград: ' + awards(st, 'jenga') + '</em></button>' +
+    '<button class="gz-card" data-gz="trio"><span class="gz-ico">🎯</span>' +
+    '<b>Трио</b><small>иероглиф · пиньинь · перевод — соедини три карточки в тройку одного цвета · 3 уровня HSK</small>' +
+    '<em>🏆 рекорд: ' + (rec.trio ? rec.trio + ' ходов' : '—') + ' · 🎁 наград: ' + awards(st, 'trio') + '</em></button>' +
     '</div>';
   el.innerHTML = h;
 }
@@ -4986,6 +4989,342 @@ function jgFinish(){
   fanfare();
 }
 
+/* ================= ТРИО (CN) =================
+   Три колонки: иероглиф · пиньинь · перевод. Игрок выбирает по одной карточке в каждой колонке —
+   верная тройка окрашивается одним цветом (палитра «Сопоставления») и озвучивается, неверная —
+   вспыхивает красным и добавляет лишний ход. Партия: 3 раунда × 5 слов; рекорд — меньше всего ходов.
+   В каждом раунде до 2 слов из ошибок/повторений/«в процессе»; за собранный раунд — награда. */
+var TR = null;
+var TR_WORDS = 5, TR_ROUNDS = 3, TR_PICK_DELAY = 230, TR_BAD_DELAY = 560;
+var TR_DIFFS = [
+  {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
+  {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
+  {name:'Сложно', sub:'HSK 5–6', ico:'🔴'}
+];
+function trDiff(d){ d = +d; return (d === 1 || d === 2) ? d : 0; }
+function trRu(w){ return shortTr(w && w.r); }
+function trRuKey(w){ return trRu(w).toLowerCase().replace(/ё/g, 'е'); }
+function trKeysNew(){ return {h:{}, p:{}, r:{}}; }
+/* слово подходит в раунд, если его иероглифы, пиньинь и перевод не повторяют уже выбранные */
+function trCanAdd(list, w, keys){
+  if(!w || !w.h || !w.p || !w.r) return false;
+  var s = wChars(w), pk = pyNorm(w.p), rk = trRuKey(w);
+  if(!s || !pk || !rk) return false;
+  if(keys.h[s] || keys.p[pk] || keys.r[rk]) return false;
+  for(var i = 0; i < list.length; i++) if(list[i].n === w.n) return false;
+  return true;
+}
+function trPut(list, w, keys){
+  list.push(w);
+  keys.h[wChars(w)] = 1; keys.p[pyNorm(w.p)] = 1; keys.r[trRuKey(w)] = 1;
+}
+function trRoundWords(tr){
+  var pool = earPoolFor(tr.diff), weak = [], out = [], keys = trKeysNew(), weakN = 0, i, cand;
+  try{ weak = jgPriorityPool(); }catch(e){ weak = []; }
+  // 1) до 2 слов из ошибок / повторений / «в процессе» (весомые слова, с небольшим разбросом);
+  //    их можно повторять в следующих раундах партии — для запоминания это только полезнее
+  var wa = [];
+  for(i = 0; i < weak.length && wa.length < 14; i++){
+    cand = weak[i];
+    if(cand && trCanAdd(out, cand, keys)) wa.push(cand);
+  }
+  wa = shuffle(wa);
+  var weakWant = Math.min(2, wa.length);
+  for(i = 0; i < wa.length && weakN < weakWant; i++){
+    if(trCanAdd(out, wa[i], keys)){ trPut(out, wa[i], keys); weakN++; }
+  }
+  // 2) остальные — из пула выбранной сложности
+  var rest = shuffle(pool);
+  for(i = 0; i < rest.length && out.length < TR_WORDS; i++){
+    cand = rest[i];
+    if(tr.used[cand.n] || !trCanAdd(out, cand, keys)) continue;
+    trPut(out, cand, keys);
+  }
+  // 3) если в пуле кончились подходящие слова — начинаем пул заново
+  if(out.length < TR_WORDS){
+    var have = {};
+    for(i = 0; i < out.length; i++) have[out[i].n] = 1;
+    rest = shuffle(pool);
+    for(i = 0; i < rest.length && out.length < TR_WORDS; i++){
+      cand = rest[i];
+      if(have[cand.n] || !trCanAdd(out, cand, keys)) continue;
+      trPut(out, cand, keys);
+    }
+  }
+  for(i = 0; i < out.length; i++) tr.used[out[i].n] = 1;
+  return {words:out, weak:weakN};
+}
+function trPaintStat(){
+  if(!TR) return;
+  var s = document.getElementById('trStat');
+  if(s){
+    if(TR.stage === 'fin'){
+      s.innerHTML = '🎯 <b>' + TR.ok + '</b>/' + (TR_WORDS * TR_ROUNDS) + ' · ходов <b>' + TR.moves + '</b>';
+    }else{
+      s.textContent = TR.rec ? '🏆 рекорд: ' + TR.rec + ' ходов' : '🏆 рекорда пока нет';
+    }
+  }
+  var mv = document.getElementById('trMoves');
+  if(mv) mv.textContent = TR.moves;
+  var dn = document.getElementById('trDone');
+  if(dn) dn.textContent = TR.ok;
+}
+function startTrio(){
+  stopTrio();
+  var body = document.getElementById('trioBody');
+  if(!body) return;
+  var st0 = loadState(), rec = (st0.rec && st0.rec.trio) || 0;
+  TR = {stage:'intro', diff:trDiff(st0.trDiff), round:0, words:[], order:null, done:[], sel:{h:-1, p:-1, r:-1},
+        pickT:0, timer:0, lock:true, moves:0, ok:0, bad:0, awGot:0, used:{}, over:false, fin:false, rec:rec};
+  body.innerHTML =
+    '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
+    '<div class="mg-title">🎯 Трио</div>' +
+    '<div class="mg-stat" id="trStat"></div></div>' +
+    '<div id="trStage"></div>';
+  trIntroPaint();
+}
+function stopTrio(){
+  if(TR){
+    TR.over = true;
+    if(TR.timer) clearTimeout(TR.timer);
+    if(TR.pickT) clearTimeout(TR.pickT);
+  }
+  TR = null;
+}
+function trIntroPaint(){
+  if(!TR) return;
+  TR.stage = 'intro';
+  var st = document.getElementById('trStage');
+  if(!st) return;
+  var stt = loadState(), cur = trDiff(TR.diff), h = '', i;
+  h += '<div class="er-intro tr-intro"><div class="er-big">🎯</div>' +
+    '<h3>Собери тройку: 汉字 · 拼音 · перевод</h3>' +
+    '<p>В каждом раунде — ' + TR_WORDS + ' слов в трёх колонках: иероглифы, пиньинь и переводы. ' +
+    'Кликни по одной карточке в каждой колонке: если они про одно слово, тройка окрасится одним цветом и озвучится. ' +
+    'Ошибка добавляет лишний ход. В партии ' + TR_ROUNDS + ' раунда (' + (TR_WORDS * TR_ROUNDS) + ' троек): чем меньше ходов, тем лучше рекорд! ' +
+    'В каждом раунде встречаются слова из твоих ошибок и повторений, а за собранный раунд дают награду 🎁.</p>' +
+    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs">';
+  for(i = 0; i < TR_DIFFS.length; i++){
+    var d = TR_DIFFS[i], cnt = 0;
+    try{ cnt = earPoolFor(i).length; }catch(e){}
+    h += '<button class="er-diff' + (i === cur ? ' on' : '') + '" data-tr-diff="' + i + '">' +
+      '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' слов</small></button>';
+  }
+  h += '</div>' +
+    '<p class="er-recz">🏆 Лучший результат: <b>' + (TR.rec ? TR.rec + ' ходов' : 'пока нет') + '</b> · 🎁 наград: <b>' + awards(stt, 'trio') + '</b></p>' +
+    '<button class="btn know er-start" data-tr="start">▶ Начать</button></div>';
+  st.innerHTML = h;
+  trPaintStat();
+  try{ window.scrollTo(0, 0); }catch(e){}
+}
+function trStart(){
+  if(!TR) return;
+  TR.stage = 'play'; TR.round = 0; TR.moves = 0; TR.ok = 0; TR.bad = 0; TR.awGot = 0; TR.used = {};
+  TR.over = false; TR.fin = false;
+  var stR = loadState(); TR.rec = (stR.rec && stR.rec.trio) || 0;
+  if(TR.timer){ clearTimeout(TR.timer); TR.timer = 0; }
+  if(TR.pickT){ clearTimeout(TR.pickT); TR.pickT = 0; }
+  trNextRound();
+  try{ window.scrollTo(0, 0); }catch(e){}
+}
+function trNextRound(){
+  if(!TR || TR.over) return;
+  TR.stage = 'play';
+  var rw = trRoundWords(TR);
+  if(!rw || rw.words.length < TR_WORDS){ trFinish(); return; }
+  TR.words = rw.words;
+  TR.done = [];
+  for(var d = 0; d < TR_WORDS; d++) TR.done.push(false);
+  TR.sel = {h:-1, p:-1, r:-1};
+  // порядок карточек в каждой колонке свой; избегаем строк, где все три карточки уже совпали
+  var idx = [], i, rowOk;
+  for(i = 0; i < TR_WORDS; i++) idx.push(i);
+  var hO = shuffle(idx), pO = shuffle(idx), rO, guard = 0;
+  do{
+    rO = shuffle(idx);
+    guard++;
+    rowOk = false;
+    for(i = 0; i < TR_WORDS; i++) if(hO[i] === pO[i] && pO[i] === rO[i]){ rowOk = true; break; }
+  }while(rowOk && guard < 40);
+  TR.order = {h:hO, p:pO, r:rO};
+  TR.lock = false;
+  var df = TR_DIFFS[trDiff(TR.diff)];
+  var stage = document.getElementById('trStage');
+  if(!stage) return;
+  stage.innerHTML = '<div class="tr-board">' +
+    '<div class="er-top tr-top"><div class="er-lvl"><span>Раунд <b>' + (TR.round + 1) + '</b>/' + TR_ROUNDS + ' · ' + df.ico + ' ' + df.name + '</span>' +
+      '<span>🎯 <b id="trDone">' + TR.ok + '</b>/' + (TR_WORDS * TR_ROUNDS) + ' · ходов <b id="trMoves">' + TR.moves + '</b></span></div></div>' +
+    '<div class="tr-heads"><span>汉字</span><span>拼音</span><span>Перевод</span></div>' +
+    '<div class="tr-grid" id="trBoard"></div>' +
+    '<div class="er-toast tr-toast" id="trToast">' +
+      (rw.weak ? '⭐ В раунде есть слова из твоих ошибок и повторений. ' : '') +
+      'Выбери по одной карточке в каждой колонке — они составят тройку!</div>' +
+  '</div>';
+  trPaint();
+  trPaintStat();
+}
+function trPaint(){
+  var el = document.getElementById('trBoard');
+  if(!el || !TR || !TR.order) return;
+  var cols = ['h', 'p', 'r'], h = '', c, r, i;
+  for(c = 0; c < cols.length; c++){
+    var k = cols[c];
+    h += '<div class="tr-col">';
+    for(r = 0; r < TR_WORDS; r++){
+      i = TR.order[k][r];
+      var w = TR.words[i], done = !!TR.done[i], sel = (TR.sel[k] === i), inner = '', cls = 'tr-card tr-' + k;
+      if(k === 'h'){
+        var s = wChars(w), len = s.length;
+        cls += ' ' + (len <= 1 ? 'tr-z1' : (len === 2 ? 'tr-z2' : (len === 3 ? 'tr-z3' : 'tr-z4')));
+        inner = '<span>' + esc(s) + '</span>';
+      }else if(k === 'p'){
+        var py = String(w.p || '');
+        if(py.length > 9) cls += ' tr-plong';
+        inner = '<span>' + esc(py) + '</span>';
+      }else{
+        inner = '<span>' + esc(trRu(w)) + '</span>';
+      }
+      if(done) cls += ' tr-ok'; else if(sel) cls += ' tr-sel';
+      h += '<button class="' + cls + '" data-tr-pick="' + k + '" data-tr-w="' + i + '"' +
+        (done ? mtStyle(i) : '') + (done ? ' disabled' : '') + '>' + inner +
+        (done ? '<i class="tr-chk">✓</i>' : '') + '</button>';
+    }
+    h += '</div>';
+  }
+  el.innerHTML = h;
+}
+function trPick(col, wi){
+  if(!TR || TR.over || TR.lock || TR.stage !== 'play' || (col !== 'h' && col !== 'p' && col !== 'r')) return;
+  if(TR.done[wi]) return;
+  TR.sel[col] = (TR.sel[col] === wi) ? -1 : wi;
+  if(TR.sel.h >= 0 && TR.sel.p >= 0 && TR.sel.r >= 0){
+    TR.lock = true;
+    trPaint();
+    TR.pickT = setTimeout(function(){
+      if(!TR) return;
+      TR.pickT = 0; trCheck();
+    }, TR_PICK_DELAY);
+  }else{
+    trPaint();
+  }
+}
+function trCheck(){
+  if(!TR || TR.over || TR.stage !== 'play') return;
+  var a = TR.sel.h, b = TR.sel.p, c = TR.sel.r;
+  if(a < 0 || b < 0 || c < 0) return;
+  TR.moves++;
+  var toast = document.getElementById('trToast');
+  if(a === b && b === c){
+    // верная тройка: один цвет на все три карточки, озвучка, засчитываем слово
+    var w = TR.words[a];
+    TR.done[a] = true; TR.ok++;
+    TR.sel = {h:-1, p:-1, r:-1};
+    TR.lock = false;
+    blip(true);
+    A.speak(wChars(w), 'cn');
+    learnHit('cn', w, 'trio', true);
+    trPaint();
+    trPaintStat();
+    if(toast){
+      toast.className = 'er-toast tr-toast ok';
+      toast.innerHTML = '✓ <b>' + esc(wChars(w)) + '</b> <span class="tr-wpy">' + esc(w.p || '') + '</span> — ' + esc(trRu(w));
+    }
+    var doneN = 0;
+    for(var i = 0; i < TR_WORDS; i++) if(TR.done[i]) doneN++;
+    if(doneN >= TR_WORDS) trRoundDone();
+    return;
+  }
+  // неверная тройка: красная вспышка, сброс выбора, +1 ход
+  TR.bad++;
+  TR.lock = true;
+  blip(false);
+  // красным мигают только три выбранные карточки (а не все карточки этих слов)
+  var badPairs = [['h', a], ['p', b], ['r', c]];
+  for(var j = 0; j < badPairs.length; j++){
+    var badEl = document.querySelector('#trBoard [data-tr-pick="' + badPairs[j][0] + '"][data-tr-w="' + badPairs[j][1] + '"]');
+    if(badEl) badEl.classList.add('tr-bad');
+  }
+  // какие слова виноваты: если пиньинь и перевод выбраны из одного чужого слова — ошибся только иероглиф
+  var ids = [];
+  if(b === c && a !== b){
+    ids = [a];
+  }else{
+    ids.push(a);
+    if(b !== a) ids.push(b);
+    if(c !== a && c !== b) ids.push(c);
+  }
+  for(var k = 0; k < ids.length; k++){
+    var ww = TR.words[ids[k]];
+    if(!ww) continue;
+    markWeak('cn:' + ww.h, wChars(ww) + ' ' + (ww.p || '') + ' — ' + trRu(ww), 'trio');
+    learnHit('cn', ww, 'trio', false);
+  }
+  trPaintStat();
+  if(toast){
+    toast.className = 'er-toast tr-toast bad';
+    toast.innerHTML = '✗ Не совпало! Это не тройка — попробуй другую (+1 ход)';
+  }
+  TR.timer = setTimeout(function(){
+    if(!TR || TR.over) return;
+    TR.timer = 0;
+    TR.sel = {h:-1, p:-1, r:-1};
+    TR.lock = false;
+    trPaint();
+  }, TR_BAD_DELAY);
+}
+function trRoundDone(){
+  if(!TR || TR.over) return;
+  TR.lock = true;
+  addAward('trio', 1); TR.awGot = (TR.awGot || 0) + 1;
+  var toast = document.getElementById('trToast');
+  if(TR.round + 1 >= TR_ROUNDS){
+    if(toast){
+      toast.className = 'er-toast tr-toast ok';
+      toast.innerHTML = '🎉 Последний раунд собран! +1 🎁 Считаем результат…';
+    }
+    TR.timer = setTimeout(function(){
+      if(!TR || TR.over) return;
+      TR.timer = 0; trFinish();
+    }, 750);
+    return;
+  }
+  if(toast){
+    toast.className = 'er-toast tr-toast ok';
+    toast.innerHTML = '🎉 Раунд ' + (TR.round + 1) + ' собран! +1 🎁 Готовим следующий…';
+  }
+  trPaintStat();
+  TR.timer = setTimeout(function(){
+    if(!TR || TR.over) return;
+    TR.timer = 0; TR.round++; trNextRound();
+  }, 1050);
+}
+function trFinish(){
+  if(!TR || TR.over) return;
+  TR.over = true; TR.lock = true; TR.stage = 'fin';
+  if(TR.timer){ clearTimeout(TR.timer); TR.timer = 0; }
+  if(TR.pickT){ clearTimeout(TR.pickT); TR.pickT = 0; }
+  var total = TR_WORDS * TR_ROUNDS, aw = TR.awGot || 0;
+  var rec = saveRec('trio', TR.moves, 'min');
+  var g = gsAdd('trio', TR.ok, TR.bad, {best: rec.best});
+  var st = loadState(), weak = weakTop(st, 4);
+  var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
+  var df = TR_DIFFS[trDiff(TR.diff)];
+  var stage = document.getElementById('trStage');
+  if(stage){
+    stage.innerHTML = '<div class="mg-fin er-fin"><h3>🎉 Все тройки собраны!</h3>' +
+      '<p>' + df.ico + ' Сложность: <b>' + df.name + '</b> (' + df.sub + ')' +
+      '<br>🎯 Троек: <b>' + TR.ok + '</b> из ' + total + ' · ходов: <b>' + TR.moves + '</b> (идеально — ' + total + ')' +
+      '<br>Ошибок: <b>' + TR.bad + '</b> · точность: <b>' + accPct(g) + '%</b>' +
+      '<br>' + (aw > 0 ? '🎁 Наград получено: <b>+' + aw + '</b> (по одной за каждый раунд)' : 'Собери раунд целиком — получишь награду 🎁') +
+      '<br>🏆 Лучший результат: <b>' + rec.best + ' ходов</b>' + (rec.isRec ? ' — новый!' : '') + '</p>' + weakTxt +
+      '<div class="row2"><button class="btn know" data-tr="again">Ещё раз</button>' +
+      '<button class="btn" data-tr="intro">Сменить сложность</button>' +
+      '<button class="btn" data-go="scr-games">В меню</button></div></div>';
+  }
+  trPaintStat();
+  fanfare();
+}
+
 /* ---------------- статистика мини-игр (для экрана «Статистика») ---------------- */
 function statSub(base, key, gs){
   var g = gs && gs[key];
@@ -5028,6 +5367,8 @@ window.INWORDS_GAMES = {
                sub: statSub('очков · рекорд', 'ear', gs) + ' · 🎁 наград: ' + awards(st, 'ear')});
     rows.push({ico:'🧱', name:'Слово-дженга (CN)', val:rec.jenga || 0,
                sub: statSub('блоков · рекорд', 'jenga', gs) + ' · 🎁 наград: ' + awards(st, 'jenga')});
+    rows.push({ico:'🎯', name:'Трио (CN)', val:rec.trio || 0,
+               sub: statSub('ходов на 15 троек · лучшее', 'trio', gs) + ' · 🎁 наград: ' + awards(st, 'trio')});
     var wk = weakTop(st, 3), wkAll = 0, wmap = st.weak || {};
     for(var wkKey in wmap){ if(wmap.hasOwnProperty(wkKey) && wmap[wkKey]) wkAll += (wmap[wkKey].n || 0); }
     rows.push({ico:'🧠', name:'Слабые слова и буквы (все игры)', val:wkAll,
@@ -5093,6 +5434,9 @@ document.addEventListener('click', function(e){
     }else if(v === 'jenga'){
       startJenga();
       A.show('scr-jenga');
+    }else if(v === 'trio'){
+      startTrio();
+      A.show('scr-trio');
     }
     return;
   }
@@ -5349,6 +5693,28 @@ document.addEventListener('click', function(e){
     else if(jgAct === 'say'){ if(JG && JG.q && !JG.q.answered) A.speak(wChars(JG.q.w), 'cn'); }
     return;
   }
+  // «Трио»
+  var trP = t.closest('[data-tr-pick]');
+  if(trP){
+    trPick(trP.getAttribute('data-tr-pick'), +trP.getAttribute('data-tr-w'));
+    return;
+  }
+  var trD = t.closest('[data-tr-diff]');
+  if(trD){
+    if(TR && TR.stage === 'intro'){
+      TR.diff = trDiff(trD.getAttribute('data-tr-diff'));
+      var stTr = loadState(); stTr.trDiff = TR.diff; saveState(stTr);
+      trIntroPaint();
+    }
+    return;
+  }
+  var trB = t.closest('[data-tr]');
+  if(trB){
+    var trAct = trB.getAttribute('data-tr');
+    if(trAct === 'start' || trAct === 'again'){ trStart(); }
+    else if(trAct === 'intro'){ startTrio(); }
+    return;
+  }
   // змейка: экранный D-pad (одно нажатие = один шаг)
   var sdb = t.closest('[data-sn-dir]');
   if(sdb){ snMove(sdb.getAttribute('data-sn-dir')); return; }
@@ -5474,6 +5840,7 @@ A.show = function(id){
   if(id !== 'scr-boss') stopBoss();
   if(id !== 'scr-ear') stopEar();
   if(id !== 'scr-jenga') stopJenga();
+  if(id !== 'scr-trio') stopTrio();
   if(id !== 'scr-puzzle' && P && !P.done) P = null;
   return origShow.apply(this, arguments);
 };

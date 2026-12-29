@@ -856,8 +856,8 @@
     .fg-slot i{font-size:10px}
   }
   /* ---------- v13: диалог-квест, детектив, карточки-боссы, аудирование ---------- */
-  #scr-dlg, #scr-det, #scr-boss, #scr-ear, #scr-jenga{max-width:680px; margin:0 auto; width:100%}
-  #scr-dlg .mg-fin .row2, #scr-det .mg-fin .row2, #scr-boss .mg-fin .row2, #scr-ear .mg-fin .row2, #scr-jenga .mg-fin .row2{flex-wrap:wrap}
+  #scr-dlg, #scr-det, #scr-boss, #scr-ear, #scr-jenga, #scr-trio{max-width:680px; margin:0 auto; width:100%}
+  #scr-dlg .mg-fin .row2, #scr-det .mg-fin .row2, #scr-boss .mg-fin .row2, #scr-ear .mg-fin .row2, #scr-jenga .mg-fin .row2, #scr-trio .mg-fin .row2{flex-wrap:wrap}
   /* диалог-квест */
   .dlg-route{display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; margin-bottom:8px}
   .dlg-stop{display:flex; flex-direction:column; align-items:center; gap:2px; flex:1 0 auto; min-width:58px;
@@ -1093,7 +1093,7 @@
   .er-toast.bad{color:#B71C1C; background:#FFEBEE; border-color:#EF9A9A}
   .er-fin{display:block; margin-top:0}
   @media (max-width:400px){
-    #scr-dlg.screen, #scr-det.screen, #scr-boss.screen, #scr-ear.screen, #scr-jenga.screen{padding-left:10px; padding-right:10px}
+    #scr-dlg.screen, #scr-det.screen, #scr-boss.screen, #scr-ear.screen, #scr-jenga.screen, #scr-trio.screen{padding-left:10px; padding-right:10px}
     .dlg-scene, .det-clue{padding:9px; box-shadow:2px 2px 0 var(--ink)}
     .dlg-ava{width:38px; height:38px; font-size:22px}
     .dlg-zh{font-size:17px}
@@ -1128,7 +1128,7 @@
     .er-chk b{font-size:15.5px}
     .er-chk small{font-size:10.5px}
     .er-chk-box{width:15px; height:15px; font-size:10px}
-    #scr-dlg .mg-fin .btn, #scr-det .mg-fin .btn, #scr-boss .mg-fin .btn, #scr-ear .mg-fin .btn, #scr-jenga .mg-fin .btn{flex:1 1 40%; font-size:14px}
+    #scr-dlg .mg-fin .btn, #scr-det .mg-fin .btn, #scr-boss .mg-fin .btn, #scr-ear .mg-fin .btn, #scr-jenga .mg-fin .btn, #scr-trio .mg-fin .btn{flex:1 1 40%; font-size:14px}
   }
   /* ---------- v18: слово-дженга ---------- */
   .jg-board{display:flex; flex-direction:column; gap:8px}
@@ -1199,6 +1199,54 @@
     .jg-say{width:36px; height:36px; font-size:17px}
     .jg-qtype{font-size:12px}
   }
+  /* ---------- v19: трио ---------- */
+  .tr-board{display:flex; flex-direction:column; gap:8px}
+  .tr-top{margin-bottom:0}
+  .tr-heads{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; text-align:center;
+    font-size:12.5px; font-weight:900; color:#555; letter-spacing:.3px}
+  .tr-heads span{background:#F5F5F5; border:2px solid #CFD8DC; border-radius:9px; padding:4px 2px}
+  .tr-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; align-items:start}
+  .tr-col{display:flex; flex-direction:column; gap:6px; min-width:0}
+  .tr-card{position:relative; display:flex; align-items:center; justify-content:center; width:100%;
+    min-height:50px; padding:6px 4px; background:#fff; color:#111; border:3px solid var(--ink); border-radius:11px;
+    box-shadow:2px 2px 0 var(--ink); cursor:pointer; font-family:inherit; font-weight:800; text-align:center; line-height:1.2;
+    transition:transform .08s, background .12s; overflow-wrap:anywhere; min-width:0}
+  .tr-card span{display:block; max-width:100%}
+  .tr-card:active:not(:disabled){transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .tr-card.tr-h{font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-weight:900; line-height:1.1; min-height:54px; background:#FFFDF5}
+  .tr-card.tr-h.tr-z1{font-size:clamp(30px,9vw,38px)}
+  .tr-card.tr-h.tr-z2{font-size:clamp(27px,8.2vw,35px)}
+  .tr-card.tr-h.tr-z3{font-size:clamp(22px,6.8vw,29px)}
+  .tr-card.tr-h.tr-z4{font-size:clamp(19px,5.8vw,25px)}
+  .tr-card.tr-p{font-family:Arial,sans-serif; font-weight:800; color:#6A3DE8; font-size:clamp(14px,4.2vw,17px);
+    background:#FAF7FF; overflow-wrap:anywhere}
+  .tr-card.tr-p.tr-plong{font-size:clamp(12px,3.5vw,14.5px); letter-spacing:-.2px}
+  .tr-card.tr-r{font-size:clamp(12.5px,3.7vw,15px); font-weight:800; color:#333; overflow-wrap:anywhere;
+    hyphens:auto; -webkit-hyphens:auto}
+  .tr-card.tr-sel{background:#E3F2FD; border-color:#1565C0; box-shadow:2px 2px 0 #1565C0; transform:translateY(-1px)}
+  .tr-card.tr-ok{cursor:default; animation:erpop .3s; opacity:1}
+  .tr-card.tr-ok span{font-weight:900}
+  .tr-card.tr-ok .tr-chk{position:absolute; top:-7px; right:-5px; width:18px; height:18px; border-radius:50%;
+    background:#fff; border:2px solid currentColor; display:flex; align-items:center; justify-content:center;
+    font-size:11px; font-weight:900; font-style:normal; line-height:1}
+  .tr-card.tr-bad{background:#FFCDD2; border-color:#C62828; animation:pszake .3s; opacity:.85}
+  .tr-toast{font-size:clamp(13.5px,4vw,16px); line-height:1.35; min-height:40px}
+  .tr-wpy{color:#6A3DE8; font-weight:800}
+  @media (max-width:400px){
+    .tr-grid, .tr-heads{gap:4px}
+    .tr-col{gap:5px}
+    .tr-card{padding:5px 3px; border-width:2.5px; box-shadow:1.5px 1.5px 0 var(--ink); border-radius:10px; min-height:46px}
+    .tr-card.tr-h{min-height:48px}
+    .tr-card.tr-h.tr-z1{font-size:30px}
+    .tr-card.tr-h.tr-z2{font-size:27px}
+    .tr-card.tr-h.tr-z3{font-size:22px}
+    .tr-card.tr-h.tr-z4{font-size:19px}
+    .tr-card.tr-p{font-size:13px}
+    .tr-card.tr-p.tr-plong{font-size:11.5px}
+    .tr-card.tr-r{font-size:12px}
+    .tr-card.tr-sel{box-shadow:1.5px 1.5px 0 #1565C0}
+    .tr-toast{font-size:13px; min-height:36px}
+  }
 </style>
 </head>
 <body>
@@ -1209,7 +1257,7 @@
   <p class="tag">карточки для запоминания слов</p>
   <div class="langs" id="langList"></div>
   <button class="hskbtn" data-go="scr-hsk">🎯 Пробный тест HSK 3.0<small>уровни 1–6 · 听力 · 阅读 · 书写 — как на настоящем экзамене</small></button>
-  <button class="hskbtn gamesbtn" data-go="scr-games">🎮 Игровой зал<small>пазлы · прыжки · змейка · сопоставление · одень героя · маджонг · лунки тем · сетка · диалог-квест · детектив · карточки-боссы · аудирование · дженга</small></button>
+  <button class="hskbtn gamesbtn" data-go="scr-games">🎮 Игровой зал<small>пазлы · прыжки · змейка · сопоставление · одень героя · маджонг · лунки тем · сетка · диалог-квест · детектив · карточки-боссы · аудирование · дженга · трио</small></button>
   <div class="menu-links">
     <button data-go="scr-stats">📊 Статистика</button>
     <button data-go="scr-settings">⚙ Настройки</button>
@@ -1384,6 +1432,7 @@
 <section class="screen" id="scr-boss"><div id="bossBody"></div></section>
 <section class="screen" id="scr-ear"><div id="earBody"></div></section>
 <section class="screen" id="scr-jenga"><div id="jengaBody"></div></section>
+<section class="screen" id="scr-trio"><div id="trioBody"></div></section>
 
 <script src="data.js"></script>
 <script src="wordwork.js"></script>
