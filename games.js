@@ -211,7 +211,7 @@ var LEARN_MAIN = {
   ja: ['cards','quiz','dictation','match','amatch','classifier','write'],
   ko: ['cards','quiz','dictation','match','amatch','classifier','write']
 };
-var LEARN_EXTRA_CN = ['jump','snake','gmatch','dress','mah','holes','grid','hskpz','dlg','det','ear','boss'];
+var LEARN_EXTRA_CN = ['jump','snake','gmatch','dress','mah','holes','grid','hskpz','dlg','det','ear','jenga','boss'];
 var LEARN_MODE_META = {
   cards:['🃏','Карточки'], quiz:['❓','Викторина'], sentence:['🔍','В предложении'],
   dictation:['🎧','Диктовка'], match:['🔗','Сопоставление'], amatch:['🔊','Аудио-викторина'],
@@ -220,7 +220,7 @@ var LEARN_MODE_META = {
   dress:['👕','Одень героя'], mah:['🀄','Маджонг-слова'], holes:['🕳️','Лунки тем'],
   grid:['🔎','Сетка иероглифов'], hskpz:['🧩','Пазлы HSK'],
   dlg:['💬','Диалог-квест'], det:['🕵️','Детектив'], boss:['👹','Карточки-боссы'],
-  ear:['👂','Аудирование-реакция']
+  ear:['👂','Аудирование-реакция'], jenga:['🧱','Слово-дженга']
 };
 var learnByN = null;
 function learnWordByN(n){
@@ -269,7 +269,7 @@ function learnInfo(lang, ref, meta){
 var learnSetsCache = null;
 function learnSets(){
   if(learnSetsCache) return learnSetsCache;
-  var S = {gmatch:{}, snake:{}, mah:{}, jump:{}, grid:{}, holes:{}, hskpz:{}, dlg:{}, det:{}, ear:{},
+  var S = {gmatch:{}, snake:{}, mah:{}, jump:{}, grid:{}, holes:{}, hskpz:{}, dlg:{}, det:{}, ear:{}, jenga:{},
            boss:{cn:{}, ja:{}, ko:{}}, dress:{cn:{}, ja:{}, ko:{}}};
   var i, w, s, arr;
   try{
@@ -290,7 +290,7 @@ function learnSets(){
     arr = A.pools(6).cum;
     for(i = 0; i < arr.length; i++){
       w = arr[i]; s = wChars(w);
-      if(s){ S.hskpz[s] = 1; S.boss.cn[s] = 1; S.ear[s] = 1; }
+      if(s){ S.hskpz[s] = 1; S.boss.cn[s] = 1; S.ear[s] = 1; S.jenga[s] = 1; }
       for(var bl = 0; bl < 2; bl++){
         var blang = bl === 0 ? 'ja' : 'ko';
         var binfo = learnInfo(blang, w);
@@ -842,6 +842,9 @@ function renderGamesMenu(){
     '<button class="gz-card" data-gz="ear"><span class="gz-ico">👂</span>' +
     '<b>Аудирование-реакция</b><small>слышишь слово — быстро открываешь нужную из трёх дверей · 3 уровня HSK и выбор, что показывать: иероглифы / пиньинь / перевод</small>' +
     '<em>🏆 рекорд: ' + (rec.ear ? rec.ear + ' очков' : '—') + ' · 🎁 наград: ' + awards(st, 'ear') + '</em></button>' +
+    '<button class="gz-card" data-gz="jenga"><span class="gz-ico">🧱</span>' +
+    '<b>Слово-дженга</b><small>верный ответ — новый блок наверх, ошибка — башня шатается · слова из твоих ошибок и повторений</small>' +
+    '<em>🏆 рекорд: ' + (rec.jenga ? rec.jenga + ' блоков' : '—') + ' · 🎁 наград: ' + awards(st, 'jenga') + '</em></button>' +
     '</div>';
   el.innerHTML = h;
 }
@@ -4540,6 +4543,449 @@ function earFinish(){
   fanfare();
 }
 
+/* ================= СЛОВО-ДЖЕНГА (CN) =================
+   Каждый верный ответ ставит блок наверх — башня растёт (уровень = высота башни + 1).
+   Ошибка или конец времени: −1 ♥ (их 3), верхний блок падает, башня шатается.
+   Каждые 5 уровней — слово из твоих ошибок/повторений (st.weak, SRS, «Выученные слова»),
+   с 10-го уровня включаются таймер и аудио-вопросы. За каждые 10 блоков — награда. */
+var JG = null;
+var JG_SHOW = 5, JG_START_LIVES = 3, JG_AWARD_STEP = 10, JG_TIMER_FROM = 10;
+var JG_DIFFS = [
+  {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
+  {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
+  {name:'Сложно', sub:'HSK 5–6', ico:'🔴'}
+];
+var JG_COLORS = ['#FFE082', '#A5D6A7', '#90CAF9', '#CE93D8', '#FFAB91', '#80DEEA'];
+var JG_TYPES = {
+  zh2ru: {ask:'Как переводится слово?'},
+  ru2zh: {ask:'Выбери иероглифы'},
+  py2zh: {ask:'Какой иероглиф так читается?'},
+  zh2py: {ask:'Как читается слово? Выбери пиньинь'},
+  au2ru: {ask:'Слушай и выбери перевод'},
+  au2zh: {ask:'Слушай и выбери слово'}
+};
+function jgNow(){ return (window.performance && window.performance.now) ? window.performance.now() : Date.now(); }
+function jgDiff(d){ d = +d; return (d === 1 || d === 2) ? d : 0; }
+function jgTimeLimit(lvl){
+  if(lvl < JG_TIMER_FROM) return 0;
+  return Math.max(4500, 9000 - (lvl - JG_TIMER_FROM) * 400);
+}
+function jgOptType(qtype){
+  if(qtype === 'zh2ru' || qtype === 'au2ru') return 'ru';
+  if(qtype === 'zh2py') return 'py';
+  return 'zh';
+}
+function jgLabel(type, w){
+  if(type === 'ru') return shortTr(w.r);
+  if(type === 'zh') return wChars(w);
+  return String(w.p || '');
+}
+function jgSameSound(a, b){ return pyNorm(a && a.p) === pyNorm(b && b.p); }
+function jgDistinctKey(type, w){
+  if(type === 'ru') return 'ru:' + jgLabel('ru', w).toLowerCase();
+  if(type === 'py') return 'py:' + pyNorm(w.p);
+  return 'zh:' + wChars(w);
+}
+/* вес слова: ошибки в играх (st.weak) + ошибки в основном приложении + SRS-повторы (st.prog) */
+function jgWordWeight(w, st){
+  var wk = (st && st.weak) || {}, s = wChars(w), n = 0, a;
+  a = wk[w.n]; if(a && a.n) n += a.n;
+  a = wk['cn:' + w.h]; if(a && a.n) n += a.n;
+  a = wk['cn:' + s]; if(a && a.n) n += a.n;
+  var pr = st && st.prog && st.prog.cn && st.prog.cn[w.n];
+  if(pr){ if(pr.w) n += pr.w * 2; else n += 1; }
+  return n;
+}
+var jgPoolCache = null;
+function jgAllPool(){
+  if(jgPoolCache) return jgPoolCache;
+  var raw = [], out = [], seen = {}, i;
+  try{ raw = A.pools(6).cum; }catch(e){ raw = []; }
+  for(i = 0; i < raw.length; i++){
+    var w = raw[i];
+    if(!w || !w.h || !w.p || !w.r) continue;
+    var s = wChars(w);
+    if(!s || seen[s]) continue;
+    seen[s] = 1; out.push(w);
+  }
+  return (jgPoolCache = out);
+}
+/* слова для «золотых» уровней: сначала самые частые ошибки, потом SRS-повторы и «в процессе» */
+function jgPriorityPool(){
+  var st = loadState(), all = jgAllPool(), arr = [], i;
+  var learnMap = learnStateMap('cn');
+  for(i = 0; i < all.length; i++){
+    var w = all[i], weight = jgWordWeight(w, st);
+    var info = learnInfo('cn', w);
+    var active = info.text && learnIsActiveEntry(learnMap[info.text]);
+    if(weight > 0 || active) arr.push({w:w, wt: weight * 10 + (active ? 5 : 1)});
+  }
+  arr.sort(function(a, b){ return b.wt - a.wt; });
+  var out = [];
+  for(i = 0; i < arr.length; i++) out.push(arr[i].w);
+  return out;
+}
+function jgPickWord(jg){
+  var pool = earPoolFor(jg.diff), weak = jgPriorityPool(), lvl = jg.height + 1, i, w;
+  var usedN = 0;
+  for(var k in jg.used){ if(jg.used.hasOwnProperty(k)) usedN++; }
+  if(usedN >= Math.floor(pool.length * 0.75)) jg.used = {};
+  var mustWeak = (lvl % 5 === 0), stW = loadState();
+  if(weak.length && (mustWeak || Math.random() < 0.3)){
+    for(i = 0; i < 60; i++){
+      w = weak[Math.floor(Math.random() * weak.length)];
+      if(w && !jg.used[w.n] && w.n !== jg.lastN) return {w:w, weak:true, hard:jgWordWeight(w, stW) > 0};
+    }
+    for(i = 0; i < weak.length; i++){
+      w = weak[i];
+      if(w && w.n !== jg.lastN) return {w:w, weak:true, hard:jgWordWeight(w, stW) > 0};
+    }
+  }
+  for(i = 0; i < 250; i++){
+    w = pool[Math.floor(Math.random() * pool.length)];
+    if(!w || jg.used[w.n] || w.n === jg.lastN) continue;
+    return {w:w, weak:false};
+  }
+  w = pool[Math.floor(Math.random() * pool.length)];
+  return w ? {w:w, weak:false} : null;
+}
+function jgPickType(jg, lvl){
+  var types, t, i;
+  if(lvl < 5) types = ['zh2ru', 'ru2zh'];
+  else if(lvl < JG_TIMER_FROM) types = ['zh2ru', 'ru2zh', 'py2zh', 'zh2py'];
+  else types = ['zh2ru', 'ru2zh', 'py2zh', 'zh2py', 'au2ru', 'au2zh'];
+  for(i = 0; i < 12; i++){
+    t = types[Math.floor(Math.random() * types.length)];
+    if(t !== jg.lastType) break;
+  }
+  return t;
+}
+function jgBuildOpts(w, qtype, pool){
+  var ot = jgOptType(qtype), opts = [{w:w, ok:true}], seen = {}, guard, i, pass, src, c, k;
+  seen[jgDistinctKey(ot, w)] = 1;
+  // нельзя брать омофоны: при выборе пиньиня или иероглифа по звуку они сделали бы вопрос неоднозначным
+  var noHomo = (ot === 'py' || qtype === 'py2zh' || qtype === 'au2zh');
+  for(pass = 0; pass < 2 && opts.length < 4; pass++){
+    src = pass === 0 ? pool : jgAllPool();
+    guard = 0;
+    while(opts.length < 4 && guard < 900){
+      guard++;
+      c = src[Math.floor(Math.random() * src.length)];
+      if(!c || c.n === w.n || !c.p || !c.r) continue;
+      if(noHomo && jgSameSound(c, w)) continue;
+      k = jgDistinctKey(ot, c);
+      if(seen[k]) continue;
+      seen[k] = 1;
+      opts.push({w:c, ok:false});
+    }
+  }
+  opts = shuffle(opts);
+  var correct = 0;
+  for(i = 0; i < opts.length; i++) if(opts[i].ok) correct = i;
+  return {opts:opts, correct:correct};
+}
+function jgWordLabel(w){
+  return '<b>' + esc(wChars(w)) + '</b>' + (w.p ? ' <span class="jg-wpy">' + esc(w.p) + '</span>' : '') + ' — ' + esc(shortTr(w.r));
+}
+/* башня: показываем только верхние JG_SHOW блоков (высота в HUD), кратные 5 — золотые ⭐ */
+function jgTowerHtml(){
+  var n = JG.height, from = Math.max(0, n - JG_SHOW), h = '', i;
+  h += '<div class="jg-tower" id="jgTower">';
+  if(from >= n){
+    h += '<div class="jg-empty">Поставь первый блок — ответь верно!</div>';
+  }else{
+    h += '<div class="jg-blocks" id="jgBlocks">';
+    for(i = from; i < n; i++){
+      var star = (i + 1) % 5 === 0;
+      var col = JG_COLORS[i % JG_COLORS.length];
+      var off = ((i * 7) % 5 - 2) * 2.2;
+      var rot = ((i * 3) % 3 - 1) * 0.9;
+      var cls = 'jg-blk' + (star ? ' jg-star' : '') + (JG.justAdded && i === n - 1 ? ' jg-new' : '');
+      var style = (star ? '' : 'background:' + col + ';') + 'transform:translateX(' + off.toFixed(1) + 'px) rotate(' + rot.toFixed(1) + 'deg);';
+      h += '<div class="' + cls + '" style="' + style + '">' + (star ? '<span>⭐ ' + (i + 1) + '</span>' : '') + '</div>';
+    }
+    h += '</div>';
+  }
+  h += '</div>';
+  return h;
+}
+function jgPromptHtml(type, w){
+  var s = wChars(w), py = w.p || '';
+  if(type === 'zh2ru' || type === 'zh2py'){
+    return '<div class="jg-prompt"><div class="jg-word">' + esc(s) + '</div>' +
+      '<button class="jg-say" data-jg="say" aria-label="прослушать" title="Прослушать">🔊</button></div>';
+  }
+  if(type === 'ru2zh'){
+    return '<div class="jg-prompt"><div class="jg-ru-big">' + esc(shortTr(w.r)) + '</div></div>';
+  }
+  if(type === 'py2zh'){
+    return '<div class="jg-prompt"><div class="jg-py-big">' + esc(py) + '</div></div>';
+  }
+  return '<div class="jg-prompt"><button class="jg-bigsay" data-jg="say" aria-label="повторить слово" title="Повторить">🔊</button>' +
+    '<div class="jg-hint-sm">Нажми, чтобы<br>повторить</div></div>';
+}
+function jgOptsHtml(type, opts){
+  var ot = jgOptType(type), h = '', i;
+  for(i = 0; i < opts.length; i++){
+    var w = opts[i].w, inner = '';
+    if(ot === 'ru'){
+      inner = '<span class="jg-opt-ru">' + esc(shortTr(w.r)) + '</span>';
+    }else if(ot === 'py'){
+      inner = '<span class="jg-opt-pyb">' + esc(w.p || '') + '</span>';
+    }else{
+      var s = wChars(w), len = s.length;
+      var zc = len <= 1 ? ' jg-z1' : (len === 2 ? ' jg-z2' : (len === 3 ? ' jg-z3' : ' jg-z4'));
+      inner = '<span class="jg-opt-zh' + zc + '">' + esc(s) + '</span>';
+      if(type === 'ru2zh' || type === 'au2zh') inner += '<span class="jg-opt-py">' + esc(w.p || '') + '</span>';
+    }
+    h += '<button class="jg-opt jg-ot-' + ot + '" data-jg-opt="' + i + '">' + inner + '</button>';
+  }
+  return h;
+}
+function jgPaintStat(){
+  if(!JG) return;
+  var lv = document.getElementById('jgLives'), hh = document.getElementById('jgH'), cb = document.getElementById('jgCombo');
+  if(lv) lv.innerHTML = '<span class="fg-hearts' + (JG.hearts <= 1 ? ' fg-low' : '') + '">' + livesTxt(JG.hearts, JG.maxHearts) + '</span>';
+  if(hh) hh.textContent = JG.height;
+  if(cb) cb.textContent = 'комбо ×' + JG.combo;
+}
+function jgPaintTower(){
+  var t = document.getElementById('jgTower');
+  if(!t || !JG) return;
+  t.outerHTML = jgTowerHtml();
+  JG.justAdded = false;
+}
+function startJenga(){
+  stopJenga();
+  var body = document.getElementById('jengaBody');
+  if(!body) return;
+  var st0 = loadState(), rec = (st0.rec && st0.rec.jenga) || 0;
+  JG = {stage:'intro', diff:jgDiff(st0.jgDiff), height:0, hearts:JG_START_LIVES, maxHearts:JG_START_LIVES,
+        ok:0, bad:0, combo:0, bestCombo:0, awGot:0, used:{}, q:null, lock:true, over:false, fin:false,
+        raf:0, timer:0, fallT:0, colT:0, rec:rec, lastType:'', lastN:0, justAdded:false};
+  body.innerHTML =
+    '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
+    '<div class="mg-title">🧱 Слово-дженга</div>' +
+    '<div class="mg-stat"><span id="jgLives"></span></div></div>' +
+    '<div id="jgStage"></div>';
+  jgIntroPaint();
+}
+function stopJenga(){
+  if(JG){
+    JG.over = true;
+    if(JG.raf) cancelAnimationFrame(JG.raf);
+    if(JG.timer) clearTimeout(JG.timer);
+    if(JG.fallT) clearTimeout(JG.fallT);
+    if(JG.colT) clearTimeout(JG.colT);
+  }
+  JG = null;
+}
+function jgIntroPaint(){
+  if(!JG) return;
+  JG.stage = 'intro';
+  var st = document.getElementById('jgStage');
+  if(!st) return;
+  var stt = loadState(), cur = jgDiff(JG.diff), h = '', i;
+  h += '<div class="er-intro jg-intro"><div class="er-big">🧱</div>' +
+    '<h3>Строй башню из слов!</h3>' +
+    '<p>Каждый верный ответ ставит блок наверх — башня растёт, а уровень становится выше. ' +
+    'Ошибка или конец времени отнимают ♥ (их три), верхний блок падает, а башня шатается. ' +
+    'Каждые 5 уровней попадаются слова из твоих ошибок и повторений, с 10-го уровня включаются таймер и аудио-вопросы. ' +
+    'За каждые ' + JG_AWARD_STEP + ' блоков — награда!</p>' +
+    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs">';
+  for(i = 0; i < JG_DIFFS.length; i++){
+    var d = JG_DIFFS[i], cnt = 0;
+    try{ cnt = earPoolFor(i).length; }catch(e){}
+    h += '<button class="er-diff' + (i === cur ? ' on' : '') + '" data-jg-diff="' + i + '">' +
+      '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' слов</small></button>';
+  }
+  h += '</div>' +
+    '<p class="er-recz">🏆 Рекорд: <b>' + JG.rec + '</b> блоков · 🎁 наград: <b>' + awards(stt, 'jenga') + '</b></p>' +
+    '<button class="btn know er-start" data-jg="start">▶ Начать</button></div>';
+  st.innerHTML = h;
+  jgPaintStat();
+  try{ window.scrollTo(0, 0); }catch(e){}
+}
+function jgStart(){
+  if(!JG) return;
+  JG.stage = 'play'; JG.height = 0; JG.hearts = JG.maxHearts; JG.ok = 0; JG.bad = 0;
+  JG.combo = 0; JG.bestCombo = 0; JG.awGot = 0; JG.used = {}; JG.q = null; JG.lock = false;
+  JG.over = false; JG.fin = false; JG.lastType = ''; JG.lastN = 0; JG.justAdded = false;
+  if(JG.raf){ cancelAnimationFrame(JG.raf); JG.raf = 0; }
+  if(JG.timer){ clearTimeout(JG.timer); JG.timer = 0; }
+  if(JG.fallT){ clearTimeout(JG.fallT); JG.fallT = 0; }
+  if(JG.colT){ clearTimeout(JG.colT); JG.colT = 0; }
+  jgNext();
+  try{ window.scrollTo(0, 0); }catch(e){}
+}
+function jgNext(){
+  if(!JG || JG.over) return;
+  if(JG.hearts <= 0){ jgFinish(); return; }
+  var lvl = JG.height + 1;
+  var pick = jgPickWord(JG);
+  if(!pick || !pick.w){ jgFinish(); return; }
+  var w = pick.w, type = jgPickType(JG, lvl), pool = earPoolFor(JG.diff);
+  JG.used[w.n] = 1; JG.lastN = w.n; JG.lastType = type;
+  var bo = jgBuildOpts(w, type, pool);
+  var tl = jgTimeLimit(lvl);
+  JG.q = {type:type, w:w, weak:!!pick.weak, opts:bo.opts, correct:bo.correct, answered:false,
+          total:tl, t0:tl ? jgNow() : 0, timeLeft:tl, lvl:lvl};
+  JG.lock = false;
+  var st = document.getElementById('jgStage');
+  if(!st) return;
+  var df = JG_DIFFS[jgDiff(JG.diff)];
+  var weakTag = pick.weak ? (pick.hard ? (lvl % 5 === 0 ? '⭐ Из твоих ошибок' : '🔁 Повторение') : '📚 Из твоих слов') : '';
+  var h = '<div class="jg-board">' +
+    '<div class="er-top jg-top"><div class="er-lvl"><span>Ур. <b>' + lvl + '</b> · ' + df.ico + ' ' + df.name + '</span>' +
+      '<span><span id="jgCombo">комбо ×' + JG.combo + '</span> · 🧱 <b id="jgH">' + JG.height + '</b></span></div>' +
+      '<div class="er-timebar"' + (tl ? '' : ' style="display:none"') + '><i id="jgTimeFill" style="width:100%"></i></div></div>' +
+    jgTowerHtml() +
+    '<div class="jg-card" id="jgCard">' +
+      '<div class="jg-qtype">' + (weakTag ? '<span class="jg-weak-tag">' + weakTag + '</span>' : '') +
+        '<span>' + JG_TYPES[type].ask + '</span></div>' +
+      jgPromptHtml(type, w) +
+      '<div class="jg-opts">' + jgOptsHtml(type, bo.opts) + '</div>' +
+    '</div>' +
+    '<div class="er-toast jg-toast" id="jgToast">' + (tl ? '⏱ Время пошло!' : 'Выбери верный ответ — и блок встанет на башню!') + '</div>' +
+  '</div>';
+  st.innerHTML = h;
+  JG.justAdded = false;
+  jgPaintStat();
+  if(type === 'au2ru' || type === 'au2zh') A.speak(wChars(w), 'cn');
+  if(tl) JG.raf = requestAnimationFrame(jgLoop);
+}
+function jgLoop(){
+  if(!JG || JG.over || !JG.q || JG.q.answered) return;
+  var q = JG.q, left = Math.max(0, q.total - (jgNow() - q.t0));
+  q.timeLeft = left;
+  var fill = document.getElementById('jgTimeFill');
+  if(fill){
+    var pct = Math.max(0, Math.min(100, 100 * left / q.total));
+    fill.style.width = pct + '%';
+    fill.className = pct < 30 ? 'er-low' : (pct < 55 ? 'er-mid' : '');
+  }
+  if(left <= 0){ jgTimeout(); return; }
+  JG.raf = requestAnimationFrame(jgLoop);
+}
+function jgTimeout(){
+  if(!JG || JG.over || !JG.q || JG.q.answered) return;
+  jgWrong(-1);
+}
+function jgAnswer(oi){
+  if(!JG || JG.over || JG.lock || !JG.q || JG.q.answered) return;
+  var q = JG.q, o = q.opts[oi];
+  if(!o) return;
+  q.answered = true; JG.lock = true;
+  q.timeLeft = q.total ? Math.max(0, q.total - (jgNow() - q.t0)) : 0;
+  if(JG.raf){ cancelAnimationFrame(JG.raf); JG.raf = 0; }
+  var opts = document.querySelectorAll('#jgStage .jg-opt'), i;
+  for(i = 0; i < opts.length; i++) opts[i].disabled = true;
+  var btn = opts[oi], toast = document.getElementById('jgToast');
+  if(o.ok){
+    JG.ok++; JG.combo++;
+    if(JG.combo > JG.bestCombo) JG.bestCombo = JG.combo;
+    JG.height++;
+    var aw = Math.floor(JG.height / JG_AWARD_STEP);
+    if(aw > JG.awGot){ addAward('jenga', aw - JG.awGot); JG.awGot = aw; }
+    learnHit('cn', q.w, 'jenga', true);
+    if(btn) btn.classList.add('jg-ok');
+    if(toast){
+      toast.className = 'er-toast jg-toast ok';
+      toast.innerHTML = '✓ ' + jgWordLabel(q.w) + ' · +1 блок' + (JG.combo >= 2 ? ' · комбо ×' + JG.combo : '');
+    }
+    blip(true);
+    if(q.type !== 'au2ru' && q.type !== 'au2zh') A.speak(wChars(q.w), 'cn');
+    JG.justAdded = true;
+    jgPaintStat();
+    jgPaintTower();
+    var self = JG;
+    JG.timer = setTimeout(function(){
+      if(JG !== self || self.over) return;
+      self.timer = 0; self.lock = false; jgNext();
+    }, 620);
+  }else{
+    jgWrong(oi);
+  }
+}
+function jgWrong(oi){
+  if(!JG || JG.over || !JG.q) return;
+  var q = JG.q;
+  q.answered = true; JG.lock = true;
+  if(JG.raf){ cancelAnimationFrame(JG.raf); JG.raf = 0; }
+  JG.hearts--; JG.bad++; JG.combo = 0;
+  learnHit('cn', q.w, 'jenga', false);
+  markWeak(q.w.n, wChars(q.w) + ' ' + (q.w.p || '') + ' — ' + shortTr(q.w.r), 'jenga');
+  var opts = document.querySelectorAll('#jgStage .jg-opt'), i;
+  for(i = 0; i < opts.length; i++){
+    opts[i].disabled = true;
+    if(i === q.correct) opts[i].classList.add('jg-ok');
+    else if(i === oi) opts[i].classList.add('jg-bad');
+  }
+  var hadBlock = JG.height > 0;
+  var tower = document.getElementById('jgTower');
+  var topEl = document.querySelector('#jgBlocks .jg-blk:last-child');
+  if(hadBlock && topEl) topEl.classList.add('jg-fall');
+  if(hadBlock && tower) tower.classList.add('jg-shake');
+  JG.height = Math.max(0, JG.height - 1);
+  var toast = document.getElementById('jgToast');
+  var head = oi < 0 ? '⏰ Время вышло! ' : '✗ Неверно! ';
+  if(toast){
+    toast.className = 'er-toast jg-toast bad';
+    toast.innerHTML = head + 'Это ' + jgWordLabel(q.w) + (hadBlock ? ' · −1 ♥, блок упал' : ' · −1 ♥');
+  }
+  blip(false);
+  jgPaintStat();
+  var self = JG;
+  if(JG.hearts <= 0){
+    var blocks = document.getElementById('jgBlocks');
+    if(blocks) blocks.classList.add('jg-collapse');
+    if(toast) toast.innerHTML = '💥 Башня рухнула! Это ' + jgWordLabel(q.w);
+    JG.colT = setTimeout(function(){
+      if(JG !== self || self.over) return;
+      self.colT = 0; jgFinish();
+    }, 950);
+    return;
+  }
+  if(hadBlock){
+    if(JG.fallT) clearTimeout(JG.fallT);
+    JG.fallT = setTimeout(function(){
+      if(JG !== self || self.over) return;
+      self.fallT = 0; jgPaintTower();
+    }, 430);
+  }
+  JG.timer = setTimeout(function(){
+    if(JG !== self || self.over) return;
+    self.timer = 0; self.lock = false; jgNext();
+  }, 1450);
+}
+function jgFinish(){
+  if(!JG || JG.over) return;
+  JG.over = true; JG.lock = true; JG.stage = 'fin';
+  if(JG.raf){ cancelAnimationFrame(JG.raf); JG.raf = 0; }
+  if(JG.timer){ clearTimeout(JG.timer); JG.timer = 0; }
+  if(JG.fallT){ clearTimeout(JG.fallT); JG.fallT = 0; }
+  if(JG.colT){ clearTimeout(JG.colT); JG.colT = 0; }
+  var aw = JG.awGot || 0;
+  var rec = saveRec('jenga', JG.height, 'max');
+  gsAdd('jenga', JG.ok, JG.bad, {best: rec.best});
+  var st = loadState(), weak = weakTop(st, 4);
+  var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
+  var df = JG_DIFFS[jgDiff(JG.diff)];
+  var stage = document.getElementById('jgStage');
+  if(stage){
+    stage.innerHTML = '<div class="mg-fin er-fin"><h3>💥 Башня рухнула</h3>' +
+      '<p>' + df.ico + ' Сложность: <b>' + df.name + '</b> (' + df.sub + ')' +
+      '<br>🧱 Высота башни: <b>' + JG.height + '</b> блоков · верных ответов: <b>' + JG.ok + '</b> · ошибок: <b>' + JG.bad + '</b> · лучшее комбо: <b>×' + JG.bestCombo + '</b>' +
+      '<br>' + (aw > 0 ? '🎁 Наград получено: <b>+' + aw + '</b> (по одной за каждые ' + JG_AWARD_STEP + ' блоков)' : 'Дойди до ' + JG_AWARD_STEP + ' блоков за партию — получишь награду!') +
+      '<br>🏆 Рекорд: <b>' + rec.best + '</b> блоков' + (rec.isRec ? ' — новый!' : '') + '</p>' + weakTxt +
+      '<div class="row2"><button class="btn know" data-jg="again">Ещё раз</button>' +
+      '<button class="btn" data-jg="intro">Сменить сложность</button>' +
+      '<button class="btn" data-go="scr-games">В меню</button></div></div>';
+  }
+  jgPaintStat();
+  fanfare();
+}
+
 /* ---------------- статистика мини-игр (для экрана «Статистика») ---------------- */
 function statSub(base, key, gs){
   var g = gs && gs[key];
@@ -4580,6 +5026,8 @@ window.INWORDS_GAMES = {
                sub: statSub('очков · рекорд', 'boss', gs) + ' · ⚔️ побед: ' + (function(){ var n = 0; for(var bi = 0; bi < BOSSES.length; bi++) if(awards(st, 'boss' + BOSSES[bi].id)) n++; return n; })() + '/' + BOSSES.length});
     rows.push({ico:'👂', name:'Аудирование-реакция (CN)', val:rec.ear || 0,
                sub: statSub('очков · рекорд', 'ear', gs) + ' · 🎁 наград: ' + awards(st, 'ear')});
+    rows.push({ico:'🧱', name:'Слово-дженга (CN)', val:rec.jenga || 0,
+               sub: statSub('блоков · рекорд', 'jenga', gs) + ' · 🎁 наград: ' + awards(st, 'jenga')});
     var wk = weakTop(st, 3), wkAll = 0, wmap = st.weak || {};
     for(var wkKey in wmap){ if(wmap.hasOwnProperty(wkKey) && wmap[wkKey]) wkAll += (wmap[wkKey].n || 0); }
     rows.push({ico:'🧠', name:'Слабые слова и буквы (все игры)', val:wkAll,
@@ -4642,6 +5090,9 @@ document.addEventListener('click', function(e){
     }else if(v === 'ear'){
       startEar();
       A.show('scr-ear');
+    }else if(v === 'jenga'){
+      startJenga();
+      A.show('scr-jenga');
     }
     return;
   }
@@ -4877,6 +5328,27 @@ document.addEventListener('click', function(e){
     else if(erAct === 'say'){ if(ER && ER.q && !ER.q.answered) A.speak(wChars(ER.q.w), 'cn'); }
     return;
   }
+  // «Слово-дженга»
+  var jgO = t.closest('[data-jg-opt]');
+  if(jgO){ jgAnswer(+jgO.getAttribute('data-jg-opt')); return; }
+  var jgD = t.closest('[data-jg-diff]');
+  if(jgD){
+    if(JG && JG.stage === 'intro'){
+      JG.diff = jgDiff(jgD.getAttribute('data-jg-diff'));
+      var stJg = loadState(); stJg.jgDiff = JG.diff; saveState(stJg);
+      jgIntroPaint();
+    }
+    return;
+  }
+  var jgB = t.closest('[data-jg]');
+  if(jgB){
+    var jgAct = jgB.getAttribute('data-jg');
+    if(jgAct === 'start'){ jgStart(); }
+    else if(jgAct === 'again'){ jgStart(); }
+    else if(jgAct === 'intro'){ startJenga(); }
+    else if(jgAct === 'say'){ if(JG && JG.q && !JG.q.answered) A.speak(wChars(JG.q.w), 'cn'); }
+    return;
+  }
   // змейка: экранный D-pad (одно нажатие = один шаг)
   var sdb = t.closest('[data-sn-dir]');
   if(sdb){ snMove(sdb.getAttribute('data-sn-dir')); return; }
@@ -5001,6 +5473,7 @@ A.show = function(id){
   if(id !== 'scr-det') stopDet();
   if(id !== 'scr-boss') stopBoss();
   if(id !== 'scr-ear') stopEar();
+  if(id !== 'scr-jenga') stopJenga();
   if(id !== 'scr-puzzle' && P && !P.done) P = null;
   return origShow.apply(this, arguments);
 };

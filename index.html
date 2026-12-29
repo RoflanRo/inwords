@@ -856,8 +856,8 @@
     .fg-slot i{font-size:10px}
   }
   /* ---------- v13: диалог-квест, детектив, карточки-боссы, аудирование ---------- */
-  #scr-dlg, #scr-det, #scr-boss, #scr-ear{max-width:680px; margin:0 auto; width:100%}
-  #scr-dlg .mg-fin .row2, #scr-det .mg-fin .row2, #scr-boss .mg-fin .row2, #scr-ear .mg-fin .row2{flex-wrap:wrap}
+  #scr-dlg, #scr-det, #scr-boss, #scr-ear, #scr-jenga{max-width:680px; margin:0 auto; width:100%}
+  #scr-dlg .mg-fin .row2, #scr-det .mg-fin .row2, #scr-boss .mg-fin .row2, #scr-ear .mg-fin .row2, #scr-jenga .mg-fin .row2{flex-wrap:wrap}
   /* диалог-квест */
   .dlg-route{display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; margin-bottom:8px}
   .dlg-stop{display:flex; flex-direction:column; align-items:center; gap:2px; flex:1 0 auto; min-width:58px;
@@ -1093,7 +1093,7 @@
   .er-toast.bad{color:#B71C1C; background:#FFEBEE; border-color:#EF9A9A}
   .er-fin{display:block; margin-top:0}
   @media (max-width:400px){
-    #scr-dlg.screen, #scr-det.screen, #scr-boss.screen, #scr-ear.screen{padding-left:10px; padding-right:10px}
+    #scr-dlg.screen, #scr-det.screen, #scr-boss.screen, #scr-ear.screen, #scr-jenga.screen{padding-left:10px; padding-right:10px}
     .dlg-scene, .det-clue{padding:9px; box-shadow:2px 2px 0 var(--ink)}
     .dlg-ava{width:38px; height:38px; font-size:22px}
     .dlg-zh{font-size:17px}
@@ -1128,7 +1128,76 @@
     .er-chk b{font-size:15.5px}
     .er-chk small{font-size:10.5px}
     .er-chk-box{width:15px; height:15px; font-size:10px}
-    #scr-dlg .mg-fin .btn, #scr-det .mg-fin .btn, #scr-boss .mg-fin .btn, #scr-ear .mg-fin .btn{flex:1 1 40%; font-size:14px}
+    #scr-dlg .mg-fin .btn, #scr-det .mg-fin .btn, #scr-boss .mg-fin .btn, #scr-ear .mg-fin .btn, #scr-jenga .mg-fin .btn{flex:1 1 40%; font-size:14px}
+  }
+  /* ---------- v18: слово-дженга ---------- */
+  .jg-board{display:flex; flex-direction:column; gap:8px}
+  .jg-top{margin-bottom:0}
+  .jg-tower{position:relative; height:190px; border:3px solid var(--ink); border-radius:14px; box-shadow:3px 3px 0 var(--ink);
+    background:linear-gradient(#EAF4FF 0%, #F7FBFF 68%, #E9DFCF 68%, #E0D2BC 100%); overflow:hidden}
+  .jg-empty{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:10px 16px 26px;
+    font-size:13px; font-weight:800; color:#78909C; text-align:center; line-height:1.35}
+  .jg-blocks{position:absolute; left:0; right:0; bottom:12px; display:flex; flex-direction:column-reverse; align-items:center; gap:4px; padding:0 12px}
+  .jg-blk{width:74%; max-width:300px; height:28px; flex:0 0 auto; border:3px solid var(--ink); border-radius:8px; background:#FFE082; box-shadow:2px 2px 0 var(--ink); position:relative}
+  .jg-blk:before{content:''; position:absolute; left:9px; right:9px; top:5px; height:3px; border-radius:2px; background:rgba(0,0,0,.12)}
+  .jg-blk.jg-star{background:linear-gradient(#FFE57F,#FFC107); display:flex; align-items:center; justify-content:center}
+  .jg-blk.jg-star:before{display:none}
+  .jg-blk.jg-star span{font-size:13px; font-weight:900; color:#4E342E; line-height:1}
+  .jg-blk.jg-new{animation:jgdrop .42s cubic-bezier(.2,1.5,.5,1)}
+  @keyframes jgdrop{0%{transform:translateY(-80px) scale(1.05); opacity:0} 70%{transform:translateY(3px); opacity:1} 100%{transform:translateY(0)}}
+  .jg-blk.jg-fall{animation:jgfall .42s ease-in forwards}
+  @keyframes jgfall{0%{transform:translateY(0) rotate(0)} 100%{transform:translateY(120px) rotate(24deg); opacity:0}}
+  .jg-tower.jg-shake{animation:jgshake .5s}
+  @keyframes jgshake{0%,100%{transform:translateX(0)} 15%{transform:translateX(-5px) rotate(-.6deg)} 35%{transform:translateX(4px) rotate(.5deg)} 55%{transform:translateX(-3px)} 75%{transform:translateX(2px)}}
+  .jg-blocks.jg-collapse .jg-blk{animation:jgfall .75s ease-in forwards}
+  .jg-blocks.jg-collapse .jg-blk:nth-last-child(2){animation-delay:.07s}
+  .jg-blocks.jg-collapse .jg-blk:nth-last-child(3){animation-delay:.14s}
+  .jg-blocks.jg-collapse .jg-blk:nth-last-child(4){animation-delay:.21s}
+  .jg-blocks.jg-collapse .jg-blk:nth-last-child(5){animation-delay:.28s}
+  .jg-card{background:#fff; border:3px solid var(--ink); border-radius:16px; box-shadow:4px 4px 0 var(--ink); padding:11px 10px 10px}
+  .jg-qtype{display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; font-size:12.5px; font-weight:900; color:#555; text-align:center; margin-bottom:4px}
+  .jg-weak-tag{background:#FFF3C4; border:2px solid #F9A825; border-radius:8px; padding:1px 6px; color:#7A4F00; font-size:11px}
+  .jg-prompt{display:flex; align-items:center; justify-content:center; gap:10px; min-height:68px; padding:2px 0 7px}
+  .jg-word{font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-weight:900; font-size:clamp(42px,13.5vw,62px); line-height:1.08; color:#111; text-align:center; word-break:break-word}
+  .jg-ru-big{font-size:clamp(22px,7vw,30px); font-weight:900; line-height:1.2; text-align:center; color:#111}
+  .jg-py-big{font-size:clamp(26px,8.4vw,38px); font-weight:900; line-height:1.2; text-align:center; color:#6A3DE8; letter-spacing:.3px}
+  .jg-say{width:40px; height:40px; border-radius:50%; border:2.5px solid var(--ink); background:#fff; font-size:19px; cursor:pointer; box-shadow:2px 2px 0 var(--ink); flex:0 0 auto; line-height:1}
+  .jg-say:active{transform:translate(1px,1px); box-shadow:1px 1px 0 var(--ink)}
+  .jg-bigsay{width:68px; height:68px; border-radius:50%; border:3px solid var(--ink); background:#fff; font-size:32px; cursor:pointer; box-shadow:4px 4px 0 var(--ink); line-height:1; flex:0 0 auto}
+  .jg-bigsay:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink)}
+  .jg-hint-sm{font-size:12px; font-weight:800; color:#777; line-height:1.3; text-align:left}
+  .jg-opts{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+  .jg-opt{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:60px; padding:7px 5px; background:#fff; color:#111;
+    border:3px solid var(--ink); border-radius:12px; box-shadow:3px 3px 0 var(--ink); cursor:pointer; font-family:inherit; text-align:center; transition:.08s}
+  .jg-opt:active:not(:disabled){transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink)}
+  .jg-opt:disabled{cursor:default}
+  .jg-opt:disabled:not(.jg-ok):not(.jg-bad){opacity:.5}
+  .jg-opt-ru{font-size:clamp(14px,4.4vw,17px); font-weight:900; line-height:1.25; overflow-wrap:anywhere}
+  .jg-opt-pyb{font-size:clamp(18px,5.8vw,24px); font-weight:900; color:#6A3DE8; line-height:1.2}
+  .jg-opt-zh{font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-weight:900; line-height:1.1; color:#111}
+  .jg-opt-zh.jg-z1{font-size:clamp(30px,10vw,42px)}
+  .jg-opt-zh.jg-z2{font-size:clamp(28px,8.8vw,38px)}
+  .jg-opt-zh.jg-z3{font-size:clamp(24px,7.6vw,32px)}
+  .jg-opt-zh.jg-z4{font-size:clamp(20px,6.4vw,28px)}
+  .jg-opt-py{font-size:12px; font-weight:800; color:#6A3DE8; line-height:1.15}
+  .jg-opt.jg-ok{background:#C8E6C9; border-color:#2E7D32; box-shadow:3px 3px 0 #2E7D32; animation:erpop .3s}
+  .jg-opt.jg-ok .jg-opt-py, .jg-opt.jg-ok .jg-opt-pyb{color:#1B5E20}
+  .jg-opt.jg-bad{background:#FFCDD2; border-color:#C62828; animation:pszake .3s; opacity:.85}
+  .jg-toast{font-size:clamp(14px,4.2vw,17px); line-height:1.35}
+  .jg-wpy{color:#6A3DE8; font-weight:800}
+  @media (max-width:400px){
+    .jg-tower{height:160px}
+    .jg-blocks{bottom:8px; gap:2px}
+    .jg-blk{height:24px; width:80%; border-width:2.5px; box-shadow:1.5px 1.5px 0 var(--ink)}
+    .jg-blk.jg-star span{font-size:11px}
+    .jg-empty{padding-bottom:20px; font-size:11.5px}
+    .jg-card{padding:9px 8px 8px; box-shadow:3px 3px 0 var(--ink)}
+    .jg-opts{gap:6px}
+    .jg-opt{min-height:54px; padding:5px 4px; box-shadow:2px 2px 0 var(--ink)}
+    .jg-prompt{min-height:58px; gap:8px}
+    .jg-bigsay{width:60px; height:60px; font-size:28px; box-shadow:3px 3px 0 var(--ink)}
+    .jg-say{width:36px; height:36px; font-size:17px}
+    .jg-qtype{font-size:12px}
   }
 </style>
 </head>
@@ -1140,7 +1209,7 @@
   <p class="tag">карточки для запоминания слов</p>
   <div class="langs" id="langList"></div>
   <button class="hskbtn" data-go="scr-hsk">🎯 Пробный тест HSK 3.0<small>уровни 1–6 · 听力 · 阅读 · 书写 — как на настоящем экзамене</small></button>
-  <button class="hskbtn gamesbtn" data-go="scr-games">🎮 Игровой зал<small>пазлы · прыжки · змейка · сопоставление · одень героя · маджонг · лунки тем · сетка · диалог-квест · детектив · карточки-боссы · аудирование</small></button>
+  <button class="hskbtn gamesbtn" data-go="scr-games">🎮 Игровой зал<small>пазлы · прыжки · змейка · сопоставление · одень героя · маджонг · лунки тем · сетка · диалог-квест · детектив · карточки-боссы · аудирование · дженга</small></button>
   <div class="menu-links">
     <button data-go="scr-stats">📊 Статистика</button>
     <button data-go="scr-settings">⚙ Настройки</button>
@@ -1314,6 +1383,7 @@
 <section class="screen" id="scr-det"><div id="detBody"></div></section>
 <section class="screen" id="scr-boss"><div id="bossBody"></div></section>
 <section class="screen" id="scr-ear"><div id="earBody"></div></section>
+<section class="screen" id="scr-jenga"><div id="jengaBody"></div></section>
 
 <script src="data.js"></script>
 <script src="wordwork.js"></script>
