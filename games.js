@@ -846,8 +846,11 @@ function renderGamesMenu(){
     '<b>Слово-дженга</b><small>верный ответ — новый блок наверх, ошибка — башня шатается · слова из твоих ошибок и повторений</small>' +
     '<em>🏆 рекорд: ' + (rec.jenga ? rec.jenga + ' блоков' : '—') + ' · 🎁 наград: ' + awards(st, 'jenga') + '</em></button>' +
     '<button class="gz-card" data-gz="trio"><span class="gz-ico">🎯</span>' +
-    '<b>Трио</b><small>иероглиф · пиньинь · перевод — соедини три карточки в тройку одного цвета · 3 уровня HSK</small>' +
-    '<em>🏆 рекорд: ' + (rec.trio ? rec.trio + ' ходов' : '—') + ' · 🎁 наград: ' + awards(st, 'trio') + '</em></button>' +
+    '<b>Трио</b><small>иероглиф · пиньинь · перевод — соедини три карточки в тройку одного цвета · 3 уровня HSK, раунды без конца</small>' +
+    '<em>🏆 рекорд: ' + (rec.trio ? rec.trio + ' троек' : '—') + ' · 🎁 наград: ' + awards(st, 'trio') + '</em></button>' +
+    '<button class="gz-card" data-gz="gram"><span class="gz-ico">🏗️</span>' +
+    '<b>Строитель грамматических структур</b><small>собери китайское предложение из кубиков по формуле структуры · перевод под формулой или за подсказкой · 3 уровня HSK</small>' +
+    '<em>🏆 рекорд: ' + (rec.gram ? rec.gram + ' очков' : '—') + ' · 🎁 наград: ' + awards(st, 'gram') + '</em></button>' +
     '</div>';
   el.innerHTML = h;
 }
@@ -4553,6 +4556,8 @@ function earFinish(){
    с 10-го уровня включаются таймер и аудио-вопросы. За каждые 10 блоков — награда. */
 var JG = null;
 var JG_SHOW = 5, JG_START_LIVES = 3, JG_AWARD_STEP = 10, JG_TIMER_FROM = 10;
+/* v20: ответ показывается дольше, чтобы успеть прочитать слово, пиньинь и перевод */
+var JG_OK_DELAY = 2300, JG_BAD_DELAY = 3600, JG_FALL_DELAY = 2200;
 var JG_DIFFS = [
   {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
   {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
@@ -4905,7 +4910,7 @@ function jgAnswer(oi){
     JG.timer = setTimeout(function(){
       if(JG !== self || self.over) return;
       self.timer = 0; self.lock = false; jgNext();
-    }, 620);
+    }, JG_OK_DELAY);
   }else{
     jgWrong(oi);
   }
@@ -4946,7 +4951,7 @@ function jgWrong(oi){
     JG.colT = setTimeout(function(){
       if(JG !== self || self.over) return;
       self.colT = 0; jgFinish();
-    }, 950);
+    }, JG_FALL_DELAY);
     return;
   }
   if(hadBlock){
@@ -4959,7 +4964,7 @@ function jgWrong(oi){
   JG.timer = setTimeout(function(){
     if(JG !== self || self.over) return;
     self.timer = 0; self.lock = false; jgNext();
-  }, 1450);
+  }, JG_BAD_DELAY);
 }
 function jgFinish(){
   if(!JG || JG.over) return;
@@ -4992,10 +4997,12 @@ function jgFinish(){
 /* ================= ТРИО (CN) =================
    Три колонки: иероглиф · пиньинь · перевод. Игрок выбирает по одной карточке в каждой колонке —
    верная тройка окрашивается одним цветом (палитра «Сопоставления») и озвучивается, неверная —
-   вспыхивает красным и добавляет лишний ход. Партия: 3 раунда × 5 слов; рекорд — меньше всего ходов.
+   вспыхивает красным и добавляет лишний ход. v20: раунды без конца — в каждом раунде 5 новых слов
+   из выбранной сложности (без повторов, пока не закончится весь пул, потом круг начинается заново).
+   Рекорд — больше всего троек за одну партию (партию завершают кнопкой «🏁 Завершить» или уходом).
    В каждом раунде до 2 слов из ошибок/повторений/«в процессе»; за собранный раунд — награда. */
 var TR = null;
-var TR_WORDS = 5, TR_ROUNDS = 3, TR_PICK_DELAY = 230, TR_BAD_DELAY = 560;
+var TR_WORDS = 5, TR_PICK_DELAY = 230, TR_BAD_DELAY = 560;
 var TR_DIFFS = [
   {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
   {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
@@ -5033,35 +5040,35 @@ function trRoundWords(tr){
   for(i = 0; i < wa.length && weakN < weakWant; i++){
     if(trCanAdd(out, wa[i], keys)){ trPut(out, wa[i], keys); weakN++; }
   }
-  // 2) остальные — из пула выбранной сложности
+  // 2) остальные — новые слова из пула выбранной сложности (без повторов до конца круга)
   var rest = shuffle(pool);
   for(i = 0; i < rest.length && out.length < TR_WORDS; i++){
     cand = rest[i];
     if(tr.used[cand.n] || !trCanAdd(out, cand, keys)) continue;
     trPut(out, cand, keys);
   }
-  // 3) если в пуле кончились подходящие слова — начинаем пул заново
+  // 3) новые слова в пуле закончились — начинаем круг заново (хоть 1000+ слов без повторов)
   if(out.length < TR_WORDS){
-    var have = {};
-    for(i = 0; i < out.length; i++) have[out[i].n] = 1;
+    tr.used = {};
+    tr.wrap = (tr.wrap || 0) + 1;
     rest = shuffle(pool);
     for(i = 0; i < rest.length && out.length < TR_WORDS; i++){
       cand = rest[i];
-      if(have[cand.n] || !trCanAdd(out, cand, keys)) continue;
+      if(!trCanAdd(out, cand, keys)) continue;
       trPut(out, cand, keys);
     }
   }
   for(i = 0; i < out.length; i++) tr.used[out[i].n] = 1;
-  return {words:out, weak:weakN};
+  return {words:out, weak:weakN, wrap:tr.wrap || 0};
 }
 function trPaintStat(){
   if(!TR) return;
   var s = document.getElementById('trStat');
   if(s){
     if(TR.stage === 'fin'){
-      s.innerHTML = '🎯 <b>' + TR.ok + '</b>/' + (TR_WORDS * TR_ROUNDS) + ' · ходов <b>' + TR.moves + '</b>';
+      s.innerHTML = '🎯 <b>' + TR.ok + '</b> троек · ходов <b>' + TR.moves + '</b>';
     }else{
-      s.textContent = TR.rec ? '🏆 рекорд: ' + TR.rec + ' ходов' : '🏆 рекорда пока нет';
+      s.textContent = TR.rec ? '🏆 рекорд: ' + TR.rec + ' троек' : '🏆 рекорда пока нет';
     }
   }
   var mv = document.getElementById('trMoves');
@@ -5074,7 +5081,7 @@ function startTrio(){
   var body = document.getElementById('trioBody');
   if(!body) return;
   var st0 = loadState(), rec = (st0.rec && st0.rec.trio) || 0;
-  TR = {stage:'intro', diff:trDiff(st0.trDiff), round:0, words:[], order:null, done:[], sel:{h:-1, p:-1, r:-1},
+  TR = {stage:'intro', diff:trDiff(st0.trDiff), round:0, roundsDone:0, wrap:0, saved:false, words:[], order:null, done:[], sel:{h:-1, p:-1, r:-1},
         pickT:0, timer:0, lock:true, moves:0, ok:0, bad:0, awGot:0, used:{}, over:false, fin:false, rec:rec};
   body.innerHTML =
     '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
@@ -5083,8 +5090,17 @@ function startTrio(){
     '<div id="trStage"></div>';
   trIntroPaint();
 }
+/* сохранить текущую бесконечную партию (рекорд — больше всего троек, статистика) */
+function trSaveRun(){
+  if(!TR || TR.saved || !(TR.ok > 0)) return null;
+  TR.saved = true;
+  var rec = saveRec('trio', TR.ok, 'max');
+  var g = gsAdd('trio', TR.ok, TR.bad, {best: rec.best});
+  return {best: rec.best, isRec: rec.isRec, g: g};
+}
 function stopTrio(){
   if(TR){
+    if(TR.stage === 'play'){ try{ trSaveRun(); }catch(e){} }
     TR.over = true;
     if(TR.timer) clearTimeout(TR.timer);
     if(TR.pickT) clearTimeout(TR.pickT);
@@ -5099,10 +5115,11 @@ function trIntroPaint(){
   var stt = loadState(), cur = trDiff(TR.diff), h = '', i;
   h += '<div class="er-intro tr-intro"><div class="er-big">🎯</div>' +
     '<h3>Собери тройку: 汉字 · 拼音 · перевод</h3>' +
-    '<p>В каждом раунде — ' + TR_WORDS + ' слов в трёх колонках: иероглифы, пиньинь и переводы. ' +
+    '<p>В каждом раунде — ' + TR_WORDS + ' новых слов в трёх колонках: иероглифы, пиньинь и переводы. ' +
     'Кликни по одной карточке в каждой колонке: если они про одно слово, тройка окрасится одним цветом и озвучится. ' +
-    'Ошибка добавляет лишний ход. В партии ' + TR_ROUNDS + ' раунда (' + (TR_WORDS * TR_ROUNDS) + ' троек): чем меньше ходов, тем лучше рекорд! ' +
-    'В каждом раунде встречаются слова из твоих ошибок и повторений, а за собранный раунд дают награду 🎁.</p>' +
+    'Ошибка добавляет лишний ход. Раунды идут без конца: слова из выбранной сложности не повторяются, пока не закончится весь пул, а потом круг начинается заново — можно собрать хоть 1000 слов! ' +
+    'В каждом раунде встречаются слова из твоих ошибок и повторений, а за собранный раунд дают награду 🎁. ' +
+    'Когда захочешь остановиться — нажми «🏁 Завершить»: рекорд — больше всего троек за одну партию!</p>' +
     '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs">';
   for(i = 0; i < TR_DIFFS.length; i++){
     var d = TR_DIFFS[i], cnt = 0;
@@ -5111,7 +5128,7 @@ function trIntroPaint(){
       '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' слов</small></button>';
   }
   h += '</div>' +
-    '<p class="er-recz">🏆 Лучший результат: <b>' + (TR.rec ? TR.rec + ' ходов' : 'пока нет') + '</b> · 🎁 наград: <b>' + awards(stt, 'trio') + '</b></p>' +
+    '<p class="er-recz">🏆 Лучший результат: <b>' + (TR.rec ? TR.rec + ' троек' : 'пока нет') + '</b> · 🎁 наград: <b>' + awards(stt, 'trio') + '</b></p>' +
     '<button class="btn know er-start" data-tr="start">▶ Начать</button></div>';
   st.innerHTML = h;
   trPaintStat();
@@ -5119,7 +5136,8 @@ function trIntroPaint(){
 }
 function trStart(){
   if(!TR) return;
-  TR.stage = 'play'; TR.round = 0; TR.moves = 0; TR.ok = 0; TR.bad = 0; TR.awGot = 0; TR.used = {};
+  TR.stage = 'play'; TR.round = 0; TR.roundsDone = 0; TR.wrap = 0; TR.saved = false;
+  TR.moves = 0; TR.ok = 0; TR.bad = 0; TR.awGot = 0; TR.used = {};
   TR.over = false; TR.fin = false;
   var stR = loadState(); TR.rec = (stR.rec && stR.rec.trio) || 0;
   if(TR.timer){ clearTimeout(TR.timer); TR.timer = 0; }
@@ -5152,13 +5170,15 @@ function trNextRound(){
   var stage = document.getElementById('trStage');
   if(!stage) return;
   stage.innerHTML = '<div class="tr-board">' +
-    '<div class="er-top tr-top"><div class="er-lvl"><span>Раунд <b>' + (TR.round + 1) + '</b>/' + TR_ROUNDS + ' · ' + df.ico + ' ' + df.name + '</span>' +
-      '<span>🎯 <b id="trDone">' + TR.ok + '</b>/' + (TR_WORDS * TR_ROUNDS) + ' · ходов <b id="trMoves">' + TR.moves + '</b></span></div></div>' +
+    '<div class="er-top tr-top"><div class="er-lvl"><span>Раунд <b>' + (TR.round + 1) + '</b> · ' + df.ico + ' ' + df.name + '</span>' +
+      '<span>🎯 <b id="trDone">' + TR.ok + '</b> троек · ходов <b id="trMoves">' + TR.moves + '</b></span></div></div>' +
     '<div class="tr-heads"><span>汉字</span><span>拼音</span><span>Перевод</span></div>' +
     '<div class="tr-grid" id="trBoard"></div>' +
     '<div class="er-toast tr-toast" id="trToast">' +
       (rw.weak ? '⭐ В раунде есть слова из твоих ошибок и повторений. ' : '') +
+      (rw.wrap ? '🔄 Круг слов пройден — начинаем пул сложности заново! ' : '') +
       'Выбери по одной карточке в каждой колонке — они составят тройку!</div>' +
+    '<div class="tr-finrow"><button class="tr-endbtn" data-tr="finish">🏁 Завершить партию</button></div>' +
   '</div>';
   trPaint();
   trPaintStat();
@@ -5275,22 +5295,12 @@ function trCheck(){
 function trRoundDone(){
   if(!TR || TR.over) return;
   TR.lock = true;
+  TR.roundsDone = (TR.roundsDone || 0) + 1;
   addAward('trio', 1); TR.awGot = (TR.awGot || 0) + 1;
   var toast = document.getElementById('trToast');
-  if(TR.round + 1 >= TR_ROUNDS){
-    if(toast){
-      toast.className = 'er-toast tr-toast ok';
-      toast.innerHTML = '🎉 Последний раунд собран! +1 🎁 Считаем результат…';
-    }
-    TR.timer = setTimeout(function(){
-      if(!TR || TR.over) return;
-      TR.timer = 0; trFinish();
-    }, 750);
-    return;
-  }
   if(toast){
     toast.className = 'er-toast tr-toast ok';
-    toast.innerHTML = '🎉 Раунд ' + (TR.round + 1) + ' собран! +1 🎁 Готовим следующий…';
+    toast.innerHTML = '🎉 Раунд ' + (TR.round + 1) + ' собран! +1 🎁 Готовим следующие слова…';
   }
   trPaintStat();
   TR.timer = setTimeout(function(){
@@ -5300,28 +5310,399 @@ function trRoundDone(){
 }
 function trFinish(){
   if(!TR || TR.over) return;
+  var sv = trSaveRun();
   TR.over = true; TR.lock = true; TR.stage = 'fin';
   if(TR.timer){ clearTimeout(TR.timer); TR.timer = 0; }
   if(TR.pickT){ clearTimeout(TR.pickT); TR.pickT = 0; }
-  var total = TR_WORDS * TR_ROUNDS, aw = TR.awGot || 0;
-  var rec = saveRec('trio', TR.moves, 'min');
-  var g = gsAdd('trio', TR.ok, TR.bad, {best: rec.best});
-  var st = loadState(), weak = weakTop(st, 4);
+  var aw = TR.awGot || 0;
+  var st = loadState();
+  var best = sv ? sv.best : ((st.rec && st.rec.trio) || 0);
+  var isRec = sv ? sv.isRec : false;
+  var g = (sv && sv.g) || ((st.gs && st.gs.trio) || {});
+  var weak = weakTop(st, 4);
   var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
   var df = TR_DIFFS[trDiff(TR.diff)];
   var stage = document.getElementById('trStage');
   if(stage){
-    stage.innerHTML = '<div class="mg-fin er-fin"><h3>🎉 Все тройки собраны!</h3>' +
+    stage.innerHTML = '<div class="mg-fin er-fin"><h3>🏁 Партия завершена!</h3>' +
       '<p>' + df.ico + ' Сложность: <b>' + df.name + '</b> (' + df.sub + ')' +
-      '<br>🎯 Троек: <b>' + TR.ok + '</b> из ' + total + ' · ходов: <b>' + TR.moves + '</b> (идеально — ' + total + ')' +
+      '<br>🎯 Троек собрано: <b>' + TR.ok + '</b> · раундов: <b>' + (TR.roundsDone || 0) + '</b> · ходов: <b>' + TR.moves + '</b> (идеально — ' + TR.ok + ')' +
       '<br>Ошибок: <b>' + TR.bad + '</b> · точность: <b>' + accPct(g) + '%</b>' +
       '<br>' + (aw > 0 ? '🎁 Наград получено: <b>+' + aw + '</b> (по одной за каждый раунд)' : 'Собери раунд целиком — получишь награду 🎁') +
-      '<br>🏆 Лучший результат: <b>' + rec.best + ' ходов</b>' + (rec.isRec ? ' — новый!' : '') + '</p>' + weakTxt +
+      '<br>🏆 Лучший результат: <b>' + best + ' троек</b>' + (isRec ? ' — новый!' : '') + '</p>' + weakTxt +
       '<div class="row2"><button class="btn know" data-tr="again">Ещё раз</button>' +
       '<button class="btn" data-tr="intro">Сменить сложность</button>' +
       '<button class="btn" data-go="scr-games">В меню</button></div></div>';
   }
   trPaintStat();
+  fanfare();
+}
+
+/* ================= СТРОИТЕЛЬ ГРАММАТИЧЕСКИХ СТРУКТУР (CN, v20) =================
+   Сверху — карточка структуры (название, формула, значение), под формулой — русский перевод
+   предложения (или кнопка-подсказка «Показать перевод» за +1 ошибку, если включён режим «спрятать»).
+   Посередине — поле сборки: слоты предложения, знаки препинания стоят на своих местах.
+   Снизу — перемешанные кубики со словами: перетаскиваются в слот (drag&drop) или ставятся тапом
+   (тап по кубику — в первый свободный слот, тап по кубику в поле — вернуть в банк).
+   На «Сложно» в банке 1–2 лишних кубика. Партия: 8 предложений; за каждые 2 собранных — награда.
+   Очки: 10 за предложение минус 2 за каждую ошибку/подсказку (минимум 2). Рекорд — максимум очков
+   за партию; ошибки по структурам копятся в «слабых местах» (st.weak['gr:'+id]) и чаще попадаются. */
+var GR = null;
+var GR_QS = 8, GR_AWARD_STEP = 2;
+var GR_DIFFS = [
+  {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
+  {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
+  {name:'Сложно', sub:'HSK 5–6 + 1–2 лишних кубика', ico:'🔴'}
+];
+var GR_PUNCT = '，。？！、；：';
+var GR_DISTRACT = ['但是','可是','所以','因为','如果','而且','或者','还是','已经','可以','应该','没有','不是','会','能','要','了','的','吗','呢','吧','也','都','就','还','很','太','真','把','被','比','跟','对','在','有','是','和','让'];
+function grDiff(d){ d = +d; return (d === 1 || d === 2) ? d : 0; }
+function grData(){
+  var d = window.INWORDS_GRAMMAR || {}, st = {}, arr = d.structures || [], ss = d.sentences || [], i, out = [];
+  for(i = 0; i < arr.length; i++) if(arr[i] && arr[i].id) st[arr[i].id] = arr[i];
+  for(i = 0; i < ss.length; i++){
+    var x = ss[i], s = x && st[x.s];
+    if(!x || !s || !x.b || !x.b.length) continue;
+    out.push({idx:i, id:x.s, d:+x.d || 1, st:s, b:x.b, p:x.p || '', r:x.r || ''});
+  }
+  return out;
+}
+var grCache = null;
+function grAll(){ if(!grCache) grCache = grData(); return grCache; }
+function grPool(diff){
+  diff = grDiff(diff);
+  var all = grAll(), out = [], i;
+  for(i = 0; i < all.length; i++) if(all[i].d === diff + 1) out.push(all[i]);
+  return out;
+}
+function grWeakWeight(st, id){ var w = st && st.weak && st.weak['gr:' + id]; return (w && w.n) || 0; }
+function grPickQuestions(diff){
+  var pool = shuffle(grPool(diff)), st = loadState(), weak = [], rest = [], out = [], have = {}, usedIds = {}, i, pass, sh;
+  for(i = 0; i < pool.length; i++){
+    if(grWeakWeight(st, pool[i].id) > 0) weak.push(pool[i]); else rest.push(pool[i]);
+  }
+  weak.sort(function(a, b){ return grWeakWeight(st, b.id) - grWeakWeight(st, a.id); });
+  var weakWant = Math.min(2, weak.length);
+  for(i = 0; i < weakWant; i++){ out.push(weak[i]); have[weak[i].idx] = 1; usedIds[weak[i].id] = 1; }
+  var all = rest.concat(weak.slice(weakWant));
+  // сначала предложения с ещё не встречавшимися структурами, потом — остальные
+  for(pass = 0; pass < 2 && out.length < GR_QS; pass++){
+    sh = shuffle(all);
+    for(i = 0; i < sh.length && out.length < GR_QS; i++){
+      var q = sh[i];
+      if(have[q.idx]) continue;
+      if(pass === 0 && usedIds[q.id]) continue;
+      have[q.idx] = 1; usedIds[q.id] = 1; out.push(q);
+    }
+  }
+  return out;
+}
+function startGram(){
+  stopGram();
+  var body = document.getElementById('gramBody');
+  if(!body) return;
+  var st0 = loadState(), rec = (st0.rec && st0.rec.gram) || 0;
+  GR = {stage:'intro', diff:grDiff(st0.grDiff), hideTr:!!st0.grHide, rec:rec, qs:[], qi:0, q:null,
+        lock:true, timer:0, score:0, ok:0, bad:0, moves:0, awGot:0, saved:false, over:false, dragId:null};
+  body.innerHTML =
+    '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
+    '<div class="mg-title gr-title">🏗️ Строитель грамматических структур</div>' +
+    '<div class="mg-stat" id="grStat"></div></div>' +
+    '<div id="grStage"></div>';
+  grIntroPaint();
+}
+function grSaveRun(){
+  if(!GR || GR.saved || !(GR.ok > 0)) return null;
+  GR.saved = true;
+  var rec = saveRec('gram', GR.score, 'max');
+  var g = gsAdd('gram', GR.ok, GR.bad, {best: rec.best});
+  return {best: rec.best, isRec: rec.isRec, g: g};
+}
+function stopGram(){
+  if(GR){
+    if(GR.stage === 'play' || GR.stage === 'fin'){ try{ grSaveRun(); }catch(e){} }
+    GR.over = true;
+    if(GR.timer) clearTimeout(GR.timer);
+  }
+  GR = null;
+}
+function grPaintStat(){
+  if(!GR) return;
+  var s = document.getElementById('grStat');
+  if(!s) return;
+  if(GR.stage === 'fin') s.innerHTML = '🎯 <b>' + GR.ok + '</b>/' + (GR.qs.length || GR_QS) + ' · ✗ <b>' + GR.bad + '</b>';
+  else s.textContent = GR.rec ? '🏆 рекорд: ' + GR.rec + ' очков' : '🏆 рекорда пока нет';
+}
+function grIntroPaint(){
+  if(!GR) return;
+  GR.stage = 'intro';
+  var st = document.getElementById('grStage');
+  if(!st) return;
+  var stt = loadState(), cur = grDiff(GR.diff), h = '', i;
+  h += '<div class="er-intro gr-intro"><div class="er-big">🏗️</div>' +
+    '<h3>Собери предложение по грамматической структуре</h3>' +
+    '<p>Сверху — грамматическая структура: название, формула и значение. Под формулой — русский перевод предложения, которое нужно собрать. ' +
+    'В поле сборки — пустые места для блоков (запятые и точки уже стоят на своих местах). Внизу — перемешанные кубики со словами: ' +
+    'перетащи кубик в нужное место или просто нажми на него — он встанет в первое свободное место. Нажми на кубик в поле, чтобы вернуть его обратно. ' +
+    'Когда всё расставлено, нажми «Проверить»: каждая ошибка или открытая подсказка отнимает 2 очка (максимум 10 за предложение). ' +
+    'В партии ' + GR_QS + ' предложений, за каждые ' + GR_AWARD_STEP + ' собранных — награда 🎁. На «Сложно» в наборе есть 1–2 лишних кубика!</p>' +
+    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs">';
+  for(i = 0; i < GR_DIFFS.length; i++){
+    var d = GR_DIFFS[i], cnt = 0;
+    try{ cnt = grPool(i).length; }catch(e){}
+    h += '<button class="er-diff' + (i === cur ? ' on' : '') + '" data-gr-diff="' + i + '">' +
+      '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' предл.</small></button>';
+  }
+  h += '</div>' +
+    '<div class="er-diffs-h">Перевод предложения под формулой:</div>' +
+    '<div class="er-shows gr-trmode">' +
+      '<button class="er-chk gr-trbtn' + (!GR.hideTr ? ' on' : '') + '" data-gr-tr="show"><span class="er-chk-top"><i class="er-chk-box">✓</i></span><small>Показывать сразу</small></button>' +
+      '<button class="er-chk gr-trbtn' + (GR.hideTr ? ' on' : '') + '" data-gr-tr="hide"><span class="er-chk-top"><i class="er-chk-box">✓</i></span><small>Спрятать за подсказку (+1 ошибка)</small></button>' +
+    '</div>' +
+    '<p class="er-recz">🏆 Лучший результат: <b>' + (GR.rec ? GR.rec + ' очков' : 'пока нет') + '</b> · 🎁 наград: <b>' + awards(stt, 'gram') + '</b></p>' +
+    '<button class="btn know er-start" data-gr="start">▶ Начать</button></div>';
+  st.innerHTML = h;
+  grPaintStat();
+  try{ window.scrollTo(0, 0); }catch(e){}
+}
+function grStart(){
+  if(!GR) return;
+  GR.stage = 'play'; GR.qi = 0; GR.score = 0; GR.ok = 0; GR.bad = 0; GR.moves = 0; GR.awGot = 0; GR.saved = false; GR.over = false;
+  GR.qs = grPickQuestions(GR.diff);
+  var stR = loadState(); GR.rec = (stR.rec && stR.rec.gram) || 0;
+  if(GR.timer){ clearTimeout(GR.timer); GR.timer = 0; }
+  if(!GR.qs.length){ grFinish(); return; }
+  grNext();
+  try{ window.scrollTo(0, 0); }catch(e){}
+}
+function grPrep(q){
+  var i, blocks = [], seq = [], answer = [], slotN = 0;
+  for(i = 0; i < q.b.length; i++){
+    var b = q.b[i];
+    if(b.length === 1 && GR_PUNCT.indexOf(b) >= 0){ seq.push({punct:b}); }
+    else{
+      blocks.push(b);
+      seq.push({slot:slotN});
+      answer.push(b);
+      slotN++;
+    }
+  }
+  var bank = [];
+  for(i = 0; i < blocks.length; i++) bank.push({t:blocks[i], extra:false});
+  if(grDiff(GR.diff) === 2){
+    var need = 1 + (Math.random() < 0.5 ? 1 : 0), pool = shuffle(GR_DISTRACT), used = {};
+    for(i = 0; i < blocks.length; i++) used[blocks[i]] = 1;
+    for(i = 0; i < pool.length && need > 0; i++){
+      var w = pool[i];
+      if(used[w]) continue;
+      used[w] = 1;
+      bank.push({t:w, extra:true});
+      need--;
+    }
+  }
+  bank = shuffle(bank);
+  q.seq = seq; q.slotN = slotN; q.answer = answer; q.bank = bank;
+  q.placed = [];
+  for(i = 0; i < slotN; i++) q.placed.push(-1);
+  q.wrong = {}; q.wrongAny = false; q.hintUsed = false; q.errQ = 0; q.solved = false; q.pts = 0;
+  return q;
+}
+function grNext(){
+  if(!GR || GR.over) return;
+  if(GR.qi >= GR.qs.length){ grFinish(); return; }
+  GR.q = grPrep(GR.qs[GR.qi]);
+  GR.lock = false;
+  grPaint();
+}
+function grPlacedSet(q){
+  var set = {}, i;
+  for(i = 0; i < q.placed.length; i++) if(q.placed[i] >= 0) set[q.placed[i]] = 1;
+  return set;
+}
+function grBlockCls(q, txt){
+  var mk = q.st.mk || [], i;
+  for(i = 0; i < mk.length; i++) if(mk[i] && txt.indexOf(mk[i]) >= 0) return ' gr-mk';
+  return '';
+}
+function grToastText(q){
+  if(!GR) return '';
+  if(q.solved) return '🎉 Предложение собрано! Нажми «' + ((GR.qi + 1 >= GR.qs.length) ? 'Итоги партии' : 'Дальше') + '», чтобы продолжить.';
+  if(q.wrongAny) return '✗ Пока не так: красные блоки стоят не на своих местах (+1 ошибка). Нажми на красный блок, чтобы вернуть его, и попробуй снова.';
+  if(q.hintUsed) return '🔑 Перевод открыт (+1 ошибка). Собери предложение по структуре!';
+  return 'Перетащи кубики в пустые места или нажимай на них по порядку. Знаки препинания уже стоят на местах.';
+}
+function grPaint(){
+  if(!GR || !GR.q) return;
+  var q = GR.q, stage = document.getElementById('grStage');
+  if(!stage) return;
+  var df = GR_DIFFS[grDiff(GR.diff)], i, h = '', qn = GR.qi + 1, placedN = 0;
+  h += '<div class="gr-board">' +
+    '<div class="er-top gr-top"><div class="er-lvl"><span>Предложение <b>' + qn + '</b>/' + GR.qs.length + ' · ' + df.ico + ' ' + df.name + '</span>' +
+      '<span>⭐ <b>' + GR.score + '</b> очков · ✗ <b>' + GR.bad + '</b></span></div></div>';
+  // карточка структуры + перевод
+  h += '<div class="gr-struct"><div class="gr-st-name">' + esc(q.st.g) + '</div>' +
+    '<div class="gr-st-form">' + esc(q.st.f) + '</div>' +
+    '<div class="gr-st-mean">' + esc(q.st.m) + '</div>';
+  if(!GR.hideTr || q.hintUsed || q.solved){
+    h += '<div class="gr-tr" id="grTr"><span class="gr-tr-lbl">Перевод:</span> ' + esc(q.r) + '</div>';
+  }else{
+    h += '<button class="gr-hint" data-gr="hint" type="button">🔑 Показать перевод <small>(+1 ошибка)</small></button>';
+  }
+  h += '</div>';
+  // поле сборки
+  h += '<div class="gr-field' + (q.solved ? ' gr-solved' : '') + '" id="grField">';
+  for(i = 0; i < q.seq.length; i++){
+    var it = q.seq[i];
+    if(it.punct !== undefined){
+      h += '<span class="gr-punct">' + esc(it.punct) + '</span>';
+    }else{
+      var sid = it.slot, bid = q.placed[sid], blk = bid >= 0 ? q.bank[bid] : null, cls = 'gr-slot';
+      if(blk){
+        cls += ' gr-filled' + (q.solved ? grBlockCls(q, blk.t) : '');
+        if(q.solved) cls += ' gr-ok';
+        else if(q.wrong[sid]) cls += ' gr-bad';
+      }else if(!q.solved){
+        cls += ' gr-empty';
+      }
+      h += '<button class="' + cls + '" data-gr-slot="' + sid + '" type="button"' + (q.solved || GR.lock ? ' disabled' : '') + '>' + (blk ? esc(blk.t) : '') + '</button>';
+    }
+  }
+  h += '</div>';
+  if(q.solved){
+    h += '<div class="gr-result" id="grResult">' +
+      '<div class="gr-res-line"><button class="gr-say" data-gr="say" aria-label="Прослушать" title="Прослушать">🔊</button>' +
+      '<span class="gr-res-py">' + esc(q.p) + '</span></div>' +
+      '<div class="gr-res-pts">✓ Верно! +' + q.pts + ' очков' + (q.errQ ? ' (ошибок: ' + q.errQ + ')' : ' — без ошибок!') + '</div>' +
+      '<button class="btn know er-start" data-gr="next">' + (qn >= GR.qs.length ? '🏁 Итоги партии' : 'Дальше →') + '</button>' +
+    '</div>';
+  }else{
+    for(i = 0; i < q.placed.length; i++) if(q.placed[i] >= 0) placedN++;
+    h += '<div class="gr-controls">' +
+      '<button class="gr-btn gr-clear" data-gr="clear" type="button"' + (placedN ? '' : ' disabled') + '>↩ Очистить</button>' +
+      '<button class="gr-btn gr-check" data-gr="check" type="button"' + (placedN === q.slotN ? '' : ' disabled') + '>✓ Проверить</button>' +
+    '</div>';
+    var used = grPlacedSet(q), shown = 0;
+    h += '<div class="gr-bank-box"><div class="gr-bank-h">Кубики со словами <small>(перетащи в поле или нажми)</small></div><div class="gr-bank" id="grBank">';
+    for(i = 0; i < q.bank.length; i++){
+      if(used[i]) continue;
+      shown++;
+      h += '<button class="gr-block" data-gr-block="' + i + '" draggable="true" type="button">' + esc(q.bank[i].t) + '</button>';
+    }
+    if(!shown) h += '<div class="gr-bank-empty">Все кубики в поле!</div>';
+    h += '</div></div>';
+  }
+  h += '<div class="er-toast gr-toast' + (q.solved ? ' ok' : (q.wrongAny ? ' bad' : '')) + '" id="grToast">' + grToastText(q) + '</div>' +
+    '<div class="tr-finrow"><button class="tr-endbtn" data-gr="finish" type="button">🏁 Завершить партию</button></div>' +
+  '</div>';
+  stage.innerHTML = h;
+  grPaintStat();
+}
+function grSelectBlock(bid){
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  var q = GR.q, i, slot = -1;
+  if(bid < 0 || bid >= q.bank.length || grPlacedSet(q)[bid]) return;
+  for(i = 0; i < q.placed.length; i++) if(q.placed[i] < 0){ slot = i; break; }
+  if(slot < 0) return;
+  grPlaceAt(slot, bid);
+}
+function grPlaceAt(slot, bid){
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  var q = GR.q, i;
+  if(slot < 0 || slot >= q.placed.length || bid < 0 || bid >= q.bank.length) return;
+  for(i = 0; i < q.placed.length; i++) if(q.placed[i] === bid) q.placed[i] = -1;
+  q.placed[slot] = bid;
+  q.wrong = {}; q.wrongAny = false;
+  grPaint();
+}
+function grSlotClick(slot){
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  var q = GR.q;
+  if(slot < 0 || slot >= q.placed.length || q.placed[slot] < 0) return;
+  q.placed[slot] = -1;
+  q.wrong = {}; q.wrongAny = false;
+  grPaint();
+}
+function grClear(){
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  var q = GR.q, i;
+  for(i = 0; i < q.placed.length; i++) q.placed[i] = -1;
+  q.wrong = {}; q.wrongAny = false;
+  grPaint();
+}
+function grHint(){
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  var q = GR.q;
+  if(!GR.hideTr || q.hintUsed) return;
+  q.hintUsed = true;
+  q.errQ++;
+  GR.bad++;
+  blip(false);
+  grPaint();
+}
+function grCheck(){
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  var q = GR.q, i, full = true, allOk = true;
+  for(i = 0; i < q.placed.length; i++) if(q.placed[i] < 0){ full = false; break; }
+  if(!full) return;
+  GR.moves++;
+  q.wrong = {};
+  for(i = 0; i < q.placed.length; i++){
+    var blk = q.bank[q.placed[i]];
+    if(!blk || blk.t !== q.answer[i]){ q.wrong[i] = 1; allOk = false; }
+  }
+  if(allOk){ grSolve(); return; }
+  q.wrongAny = true;
+  q.errQ++;
+  GR.bad++;
+  blip(false);
+  markWeak('gr:' + q.id, q.st.g + ' (' + q.st.f + ')', 'gram');
+  grPaint();
+}
+function grSolve(){
+  if(!GR || !GR.q || GR.q.solved) return;
+  var q = GR.q;
+  GR.ok++;
+  q.pts = Math.max(2, 10 - 2 * q.errQ);
+  q.solved = true;
+  GR.lock = true;
+  GR.score += q.pts;
+  blip(true);
+  try{ A.speak(q.b.join(''), 'cn'); }catch(e){}
+  var awTotal = Math.floor(GR.ok / GR_AWARD_STEP);
+  if(awTotal > GR.awGot){ addAward('gram', awTotal - GR.awGot); GR.awGot = awTotal; }
+  grPaint();
+}
+function grNextQ(){
+  if(!GR || GR.over || !GR.q || !GR.q.solved) return;
+  GR.qi++;
+  if(GR.qi >= GR.qs.length){ grFinish(); return; }
+  GR.lock = false;
+  grNext();
+}
+function grFinish(){
+  if(!GR || GR.over) return;
+  var sv = grSaveRun();
+  GR.over = true; GR.lock = true; GR.stage = 'fin';
+  if(GR.timer){ clearTimeout(GR.timer); GR.timer = 0; }
+  var st = loadState(), best = sv ? sv.best : ((st.rec && st.rec.gram) || 0), isRec = sv ? sv.isRec : false;
+  var g = (sv && sv.g) || ((st.gs && st.gs.gram) || {});
+  var weak = weakTop(st, 4);
+  var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
+  var df = GR_DIFFS[grDiff(GR.diff)], aw = GR.awGot || 0, total = GR.qs.length || GR_QS;
+  var stage = document.getElementById('grStage');
+  if(stage){
+    stage.innerHTML = '<div class="mg-fin er-fin"><h3>🏗️ Партия собрана!</h3>' +
+      '<p>' + df.ico + ' Сложность: <b>' + df.name + '</b> (' + df.sub + ')' +
+      '<br>⭐ Очки: <b>' + GR.score + '</b> из ' + (total * 10) + ' · предложений: <b>' + GR.ok + '</b> из ' + total +
+      '<br>Ошибок и подсказок: <b>' + GR.bad + '</b> · точность: <b>' + accPct(g) + '%</b>' +
+      (GR.hideTr ? '<br>🙈 Перевод был спрятан за подсказкой (+1 ошибка за каждую)' : '') +
+      '<br>' + (aw > 0 ? '🎁 Наград получено: <b>+' + aw + '</b> (по одной за каждые ' + GR_AWARD_STEP + ' предложений)' : 'Собери ' + GR_AWARD_STEP + ' предложения — получишь награду 🎁') +
+      '<br>🏆 Лучший результат: <b>' + best + ' очков</b>' + (isRec ? ' — новый!' : '') + '</p>' + weakTxt +
+      '<div class="row2"><button class="btn know" data-gr="again">Ещё раз</button>' +
+      '<button class="btn" data-gr="intro">Сменить сложность</button>' +
+      '<button class="btn" data-go="scr-games">В меню</button></div></div>';
+  }
+  grPaintStat();
   fanfare();
 }
 
@@ -5368,7 +5749,9 @@ window.INWORDS_GAMES = {
     rows.push({ico:'🧱', name:'Слово-дженга (CN)', val:rec.jenga || 0,
                sub: statSub('блоков · рекорд', 'jenga', gs) + ' · 🎁 наград: ' + awards(st, 'jenga')});
     rows.push({ico:'🎯', name:'Трио (CN)', val:rec.trio || 0,
-               sub: statSub('ходов на 15 троек · лучшее', 'trio', gs) + ' · 🎁 наград: ' + awards(st, 'trio')});
+               sub: statSub('троек за партию · рекорд', 'trio', gs) + ' · 🎁 наград: ' + awards(st, 'trio')});
+    rows.push({ico:'🏗️', name:'Строитель грамматических структур (CN)', val:rec.gram || 0,
+               sub: statSub('очков за партию · рекорд', 'gram', gs) + ' · 🎁 наград: ' + awards(st, 'gram')});
     var wk = weakTop(st, 3), wkAll = 0, wmap = st.weak || {};
     for(var wkKey in wmap){ if(wmap.hasOwnProperty(wkKey) && wmap[wkKey]) wkAll += (wmap[wkKey].n || 0); }
     rows.push({ico:'🧠', name:'Слабые слова и буквы (все игры)', val:wkAll,
@@ -5437,6 +5820,9 @@ document.addEventListener('click', function(e){
     }else if(v === 'trio'){
       startTrio();
       A.show('scr-trio');
+    }else if(v === 'gram'){
+      startGram();
+      A.show('scr-gram');
     }
     return;
   }
@@ -5713,6 +6099,43 @@ document.addEventListener('click', function(e){
     var trAct = trB.getAttribute('data-tr');
     if(trAct === 'start' || trAct === 'again'){ trStart(); }
     else if(trAct === 'intro'){ startTrio(); }
+    else if(trAct === 'finish'){ trFinish(); }
+    return;
+  }
+  // «Строитель грамматических структур»
+  var grD = t.closest('[data-gr-diff]');
+  if(grD){
+    if(GR && GR.stage === 'intro'){
+      GR.diff = grDiff(grD.getAttribute('data-gr-diff'));
+      var stGr = loadState(); stGr.grDiff = GR.diff; saveState(stGr);
+      grIntroPaint();
+    }
+    return;
+  }
+  var grT = t.closest('[data-gr-tr]');
+  if(grT){
+    if(GR && GR.stage === 'intro'){
+      GR.hideTr = grT.getAttribute('data-gr-tr') === 'hide';
+      var stGrT = loadState(); stGrT.grHide = GR.hideTr; saveState(stGrT);
+      grIntroPaint();
+    }
+    return;
+  }
+  var grBlk = t.closest('[data-gr-block]');
+  if(grBlk){ grSelectBlock(+grBlk.getAttribute('data-gr-block')); return; }
+  var grSlot = t.closest('[data-gr-slot]');
+  if(grSlot){ grSlotClick(+grSlot.getAttribute('data-gr-slot')); return; }
+  var grB = t.closest('[data-gr]');
+  if(grB){
+    var grAct = grB.getAttribute('data-gr');
+    if(grAct === 'start' || grAct === 'again'){ grStart(); }
+    else if(grAct === 'intro'){ startGram(); }
+    else if(grAct === 'finish'){ grFinish(); }
+    else if(grAct === 'hint'){ grHint(); }
+    else if(grAct === 'clear'){ grClear(); }
+    else if(grAct === 'check'){ grCheck(); }
+    else if(grAct === 'next'){ grNextQ(); }
+    else if(grAct === 'say'){ if(GR && GR.q) A.speak(GR.q.b.join(''), 'cn'); }
     return;
   }
   // змейка: экранный D-pad (одно нажатие = один шаг)
@@ -5773,7 +6196,7 @@ document.addEventListener('pointerdown', function(e){
   }
 }, {passive:false});
 
-/* ---- перетаскивание слов в «Одень героя» и «Лунки тем» ---- */
+/* ---- перетаскивание слов в «Одень героя», «Лунки тем» и «Строитель грамматики» ---- */
 document.addEventListener('dragstart', function(e){
   var w = e.target && e.target.closest && e.target.closest('[data-dr-word]');
   if(w && DR){
@@ -5785,6 +6208,12 @@ document.addEventListener('dragstart', function(e){
   if(tw && H && !H.over){
     H.dragId = +tw.getAttribute('data-th-word');
     try{ e.dataTransfer.setData('text/plain', 'th:' + H.dragId); e.dataTransfer.effectAllowed = 'move'; }catch(err){}
+    return;
+  }
+  var gb = e.target && e.target.closest && e.target.closest('[data-gr-block]');
+  if(gb && GR && GR.stage === 'play' && !GR.over && !GR.lock && GR.q && !GR.q.solved){
+    GR.dragId = +gb.getAttribute('data-gr-block');
+    try{ e.dataTransfer.setData('text/plain', 'gr:' + GR.dragId); e.dataTransfer.effectAllowed = 'move'; }catch(err){}
   }
 });
 document.addEventListener('dragover', function(e){
@@ -5792,11 +6221,26 @@ document.addEventListener('dragover', function(e){
     var hh = e.target && e.target.closest && e.target.closest('[data-th-hole]');
     if(hh && !hh.classList.contains('th-done')) e.preventDefault();
   }
+  if(GR && GR.stage === 'play' && !GR.over && !GR.lock && GR.q && !GR.q.solved){
+    var gs = e.target && e.target.closest && e.target.closest('[data-gr-slot]');
+    if(gs) e.preventDefault();
+  }
   if(!DR) return;
   var s = e.target && e.target.closest && e.target.closest('[data-dr-slot]');
   if(s && !s.classList.contains('dr-filled')) e.preventDefault();
 });
 document.addEventListener('drop', function(e){
+  if(GR && GR.stage === 'play' && !GR.over && !GR.lock && GR.q && !GR.q.solved){
+    var gsl = e.target && e.target.closest && e.target.closest('[data-gr-slot]');
+    if(gsl){
+      e.preventDefault();
+      var gid = GR.dragId;
+      try{ var graw = e.dataTransfer.getData('text/plain') || ''; if(graw.indexOf('gr:') === 0) gid = +graw.slice(3); }catch(err){}
+      GR.dragId = null;
+      if(gid !== null && gid !== undefined && !isNaN(gid)) grPlaceAt(+gsl.getAttribute('data-gr-slot'), gid);
+      return;
+    }
+  }
   if(H && !H.over){
     var th = e.target && e.target.closest && e.target.closest('[data-th-hole]');
     if(th){
@@ -5841,6 +6285,7 @@ A.show = function(id){
   if(id !== 'scr-ear') stopEar();
   if(id !== 'scr-jenga') stopJenga();
   if(id !== 'scr-trio') stopTrio();
+  if(id !== 'scr-gram') stopGram();
   if(id !== 'scr-puzzle' && P && !P.done) P = null;
   return origShow.apply(this, arguments);
 };

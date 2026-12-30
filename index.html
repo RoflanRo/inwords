@@ -856,8 +856,8 @@
     .fg-slot i{font-size:10px}
   }
   /* ---------- v13: диалог-квест, детектив, карточки-боссы, аудирование ---------- */
-  #scr-dlg, #scr-det, #scr-boss, #scr-ear, #scr-jenga, #scr-trio{max-width:680px; margin:0 auto; width:100%}
-  #scr-dlg .mg-fin .row2, #scr-det .mg-fin .row2, #scr-boss .mg-fin .row2, #scr-ear .mg-fin .row2, #scr-jenga .mg-fin .row2, #scr-trio .mg-fin .row2{flex-wrap:wrap}
+  #scr-dlg, #scr-det, #scr-boss, #scr-ear, #scr-jenga, #scr-trio, #scr-gram{max-width:680px; margin:0 auto; width:100%}
+  #scr-dlg .mg-fin .row2, #scr-det .mg-fin .row2, #scr-boss .mg-fin .row2, #scr-ear .mg-fin .row2, #scr-jenga .mg-fin .row2, #scr-trio .mg-fin .row2, #scr-gram .mg-fin .row2{flex-wrap:wrap}
   /* диалог-квест */
   .dlg-route{display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; margin-bottom:8px}
   .dlg-stop{display:flex; flex-direction:column; align-items:center; gap:2px; flex:1 0 auto; min-width:58px;
@@ -1093,7 +1093,7 @@
   .er-toast.bad{color:#B71C1C; background:#FFEBEE; border-color:#EF9A9A}
   .er-fin{display:block; margin-top:0}
   @media (max-width:400px){
-    #scr-dlg.screen, #scr-det.screen, #scr-boss.screen, #scr-ear.screen, #scr-jenga.screen, #scr-trio.screen{padding-left:10px; padding-right:10px}
+    #scr-dlg.screen, #scr-det.screen, #scr-boss.screen, #scr-ear.screen, #scr-jenga.screen, #scr-trio.screen, #scr-gram.screen{padding-left:10px; padding-right:10px}
     .dlg-scene, .det-clue{padding:9px; box-shadow:2px 2px 0 var(--ink)}
     .dlg-ava{width:38px; height:38px; font-size:22px}
     .dlg-zh{font-size:17px}
@@ -1123,12 +1123,14 @@
     .er-diff{padding:8px 9px}
     .er-diff b{font-size:14.5px}
     .er-diff small{font-size:11px}
+    .gr-intro .er-diff{flex-wrap:wrap; row-gap:2px}
+    .gr-intro .er-diff small{white-space:normal; text-align:left; line-height:1.2}
     .er-shows{gap:5px}
     .er-chk{padding:6px 2px 5px}
     .er-chk b{font-size:15.5px}
     .er-chk small{font-size:10.5px}
     .er-chk-box{width:15px; height:15px; font-size:10px}
-    #scr-dlg .mg-fin .btn, #scr-det .mg-fin .btn, #scr-boss .mg-fin .btn, #scr-ear .mg-fin .btn, #scr-jenga .mg-fin .btn, #scr-trio .mg-fin .btn{flex:1 1 40%; font-size:14px}
+    #scr-dlg .mg-fin .btn, #scr-det .mg-fin .btn, #scr-boss .mg-fin .btn, #scr-ear .mg-fin .btn, #scr-jenga .mg-fin .btn, #scr-trio .mg-fin .btn, #scr-gram .mg-fin .btn{flex:1 1 40%; font-size:14px}
   }
   /* ---------- v18: слово-дженга ---------- */
   .jg-board{display:flex; flex-direction:column; gap:8px}
@@ -1247,6 +1249,77 @@
     .tr-card.tr-sel{box-shadow:1.5px 1.5px 0 #1565C0}
     .tr-toast{font-size:13px; min-height:36px}
   }
+  /* ---------- v20: бесконечное трио + строитель грамматических структур ---------- */
+  .tr-finrow{display:flex; justify-content:center; margin-top:2px}
+  .tr-endbtn{padding:8px 14px; border:2.5px solid var(--ink); border-radius:11px; background:#fff; box-shadow:2px 2px 0 var(--ink);
+    font-family:inherit; font-size:13.5px; font-weight:900; color:#444; cursor:pointer; line-height:1.2}
+  .tr-endbtn:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .gr-title{font-size:17px}
+  .gr-board{display:flex; flex-direction:column; gap:8px}
+  .gr-top{margin-bottom:0}
+  .gr-struct{background:#fff; border:3px solid var(--ink); border-radius:14px; box-shadow:3px 3px 0 var(--ink); padding:10px 12px; text-align:center}
+  .gr-st-name{font-size:15px; font-weight:900; color:#4527A0}
+  .gr-st-form{margin:5px 0 3px; font-size:clamp(16px,4.8vw,20px); font-weight:900; color:#111; line-height:1.3;
+    font-family:'Microsoft YaHei','Malgun Gothic',Arial,sans-serif; overflow-wrap:anywhere}
+  .gr-st-mean{font-size:13px; font-weight:700; color:#555; line-height:1.35}
+  .gr-tr{margin-top:7px; padding:6px 9px; background:#F3EEFF; border:2px dashed #9575CD; border-radius:10px;
+    font-size:14px; font-weight:800; color:#311B92; line-height:1.35; text-align:left}
+  .gr-tr-lbl{font-weight:900; color:#7C4DFF}
+  .gr-hint{display:block; width:100%; margin-top:8px; padding:8px 10px; background:#FFF8E1; border:2.5px dashed #FFB300;
+    border-radius:10px; font-family:inherit; font-size:14px; font-weight:900; color:#8D6E00; cursor:pointer}
+  .gr-hint small{font-weight:800; font-size:11.5px}
+  .gr-hint:active{transform:translate(1px,1px)}
+  .gr-field{display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; background:#FAFAFA; border:3px solid var(--ink);
+    border-radius:14px; box-shadow:3px 3px 0 var(--ink); padding:10px 10px; min-height:62px}
+  .gr-punct{display:flex; align-items:flex-end; padding-bottom:6px; font-size:22px; font-weight:900; color:#555;
+    font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; line-height:1}
+  .gr-slot{display:inline-flex; align-items:center; justify-content:center; min-height:42px; min-width:44px; padding:6px 9px;
+    border-radius:10px; font-family:inherit; font-size:clamp(15px,4.4vw,18px); font-weight:800; line-height:1.2; cursor:pointer;
+    transition:transform .08s, background .12s; overflow-wrap:anywhere}
+  .gr-slot.gr-empty{border:2.5px dashed #B0BEC5; background:#fff; min-width:52px}
+  .gr-slot.gr-filled{background:#fff; border:2.5px solid var(--ink); box-shadow:2px 2px 0 var(--ink); color:#111;
+    font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-weight:900}
+  .gr-slot.gr-filled:active:not(:disabled){transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .gr-slot:disabled{cursor:default}
+  .gr-slot.gr-bad{background:#FFCDD2 !important; border-color:#C62828 !important; box-shadow:2px 2px 0 #C62828; animation:pszake .3s}
+  .gr-slot.gr-ok{background:#C8E6C9 !important; border-color:#2E7D32 !important; box-shadow:2px 2px 0 #2E7D32}
+  .gr-slot.gr-ok.gr-mk{background:#A5D6A7 !important}
+  .gr-controls{display:flex; gap:8px}
+  .gr-btn{flex:1 1 50%; padding:11px 8px; border:3px solid var(--ink); border-radius:12px; background:#fff; box-shadow:2px 2px 0 var(--ink);
+    font-family:inherit; font-size:15px; font-weight:900; color:#111; cursor:pointer}
+  .gr-btn.gr-check{background:var(--green)}
+  .gr-btn:disabled{opacity:.45; cursor:default; box-shadow:none}
+  .gr-btn:active:not(:disabled){transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .gr-bank-box{background:#F5F5F5; border:2px dashed #B0BEC5; border-radius:12px; padding:8px 9px}
+  .gr-bank-h{font-size:12.5px; font-weight:900; color:#555; margin-bottom:6px}
+  .gr-bank-h small{font-weight:700; color:#78909C}
+  .gr-bank{display:flex; flex-wrap:wrap; gap:6px; min-height:40px}
+  .gr-block{padding:8px 11px; background:#fff; border:2.5px solid var(--ink); border-radius:10px; box-shadow:2px 2px 0 var(--ink);
+    font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-size:clamp(15px,4.4vw,18px); font-weight:900; color:#111;
+    cursor:grab; line-height:1.2; touch-action:manipulation}
+  .gr-block:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .gr-bank-empty{font-size:13px; font-weight:800; color:#78909C; padding:4px 2px}
+  .gr-result{display:flex; flex-direction:column; gap:7px; background:#E8F5E9; border:2.5px solid #2E7D32; border-radius:12px; padding:10px 12px}
+  .gr-res-line{display:flex; align-items:center; gap:8px}
+  .gr-say{width:40px; height:40px; flex:0 0 auto; border:2.5px solid var(--ink); border-radius:50%; background:#fff;
+    box-shadow:2px 2px 0 var(--ink); font-size:19px; cursor:pointer; line-height:1}
+  .gr-say:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .gr-res-py{font-size:clamp(15px,4.4vw,18px); font-weight:800; color:#6A3DE8; line-height:1.35; overflow-wrap:anywhere}
+  .gr-res-pts{font-size:14px; font-weight:900; color:#1B5E20}
+  .gr-toast{font-size:clamp(13.5px,4vw,16px); line-height:1.35; min-height:40px}
+  .gr-trmode{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gr-trbtn{min-height:58px}
+  @media (max-width:400px){
+    .tr-endbtn{font-size:13px; padding:7px 12px}
+    .gr-title{font-size:14.5px}
+    .gr-field{gap:5px; padding:8px 8px}
+    .gr-slot{min-height:40px; padding:5px 7px; border-radius:9px}
+    .gr-slot.gr-empty{min-width:44px}
+    .gr-slot.gr-filled{box-shadow:1.5px 1.5px 0 var(--ink)}
+    .gr-block{padding:7px 9px; box-shadow:1.5px 1.5px 0 var(--ink)}
+    .gr-struct{padding:9px 10px; box-shadow:2px 2px 0 var(--ink)}
+    .gr-toast{font-size:13px; min-height:36px}
+  }
 </style>
 </head>
 <body>
@@ -1257,7 +1330,7 @@
   <p class="tag">карточки для запоминания слов</p>
   <div class="langs" id="langList"></div>
   <button class="hskbtn" data-go="scr-hsk">🎯 Пробный тест HSK 3.0<small>уровни 1–6 · 听力 · 阅读 · 书写 — как на настоящем экзамене</small></button>
-  <button class="hskbtn gamesbtn" data-go="scr-games">🎮 Игровой зал<small>пазлы · прыжки · змейка · сопоставление · одень героя · маджонг · лунки тем · сетка · диалог-квест · детектив · карточки-боссы · аудирование · дженга · трио</small></button>
+  <button class="hskbtn gamesbtn" data-go="scr-games">🎮 Игровой зал<small>пазлы · прыжки · змейка · сопоставление · одень героя · маджонг · лунки тем · сетка · диалог-квест · детектив · карточки-боссы · аудирование · дженга · трио · строитель грамматики</small></button>
   <div class="menu-links">
     <button data-go="scr-stats">📊 Статистика</button>
     <button data-go="scr-settings">⚙ Настройки</button>
@@ -1433,6 +1506,7 @@
 <section class="screen" id="scr-ear"><div id="earBody"></div></section>
 <section class="screen" id="scr-jenga"><div id="jengaBody"></div></section>
 <section class="screen" id="scr-trio"><div id="trioBody"></div></section>
+<section class="screen" id="scr-gram"><div id="gramBody"></div></section>
 
 <script src="data.js"></script>
 <script src="wordwork.js"></script>
@@ -3418,6 +3492,7 @@ window.HSKAPI={D:D, show:show, speak:speak, esc:esc, shuffle:shuffle, save:save,
 })();
 </script>
 <script src="hsk.js"></script>
+<script src="grammar.js"></script>
 <script src="games.js"></script>
 </body>
 </html>
