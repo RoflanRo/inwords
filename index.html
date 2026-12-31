@@ -1035,6 +1035,11 @@
   .er-diff.on{background:#EDE7F6; border-color:#7C4DFF; box-shadow:3px 3px 0 #7C4DFF; color:#4527A0}
   .er-diff.on small{color:#4527A0}
   .er-diff:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  /* v22: 8 уровней HSK 3.0 + «Счётные слова» — компактная сетка 2×4 */
+  .er-diffs.er-diffs-hsk{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px}
+  .er-diffs-hsk .er-diff{flex-direction:column; align-items:flex-start; justify-content:center; gap:1px; padding:8px 10px; min-width:0}
+  .er-diffs-hsk .er-diff b{font-size:15px; line-height:1.2}
+  .er-diffs-hsk .er-diff small{font-size:11.5px; white-space:normal; line-height:1.22}
   /* галочки «что показывать на дверях»: иероглифы / пиньинь / перевод */
   .er-shows{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:9px}
   .er-chk{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; background:#fff; color:#78909C;
@@ -1123,6 +1128,11 @@
     .er-diff{padding:8px 9px}
     .er-diff b{font-size:14.5px}
     .er-diff small{font-size:11px}
+    .er-diffs.er-diffs-hsk{gap:5px}
+    .er-diffs-hsk .er-diff{padding:7px 8px}
+    .er-diffs-hsk .er-diff b{font-size:13.5px}
+    .er-diffs-hsk .er-diff small{font-size:10.5px}
+    .th-need.th-diff{font-size:11.5px; padding:8px 1px}
     .gr-intro .er-diff{flex-wrap:wrap; row-gap:2px}
     .gr-intro .er-diff small{white-space:normal; text-align:left; line-height:1.2}
     .er-shows{gap:5px}
@@ -3493,6 +3503,7 @@ window.HSKAPI={D:D, show:show, speak:speak, esc:esc, shuffle:shuffle, save:save,
 </script>
 <script src="hsk.js"></script>
 <script src="grammar.js"></script>
+<script src="hsk3.js"></script>
 <script src="games.js"></script>
 </body>
 </html>

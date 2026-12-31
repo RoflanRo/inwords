@@ -13,6 +13,92 @@ var esc = A.esc, speak = A.speak;
 var LS_KEY = 'inwords-games-v1';
 var COLS = 4, ROWS = 6, TOTAL = COLS*ROWS;   // 24 кусочка
 
+/* ---------------- v22: уровни HSK 3.0 и «Счётные слова» ----------------
+   Единый список сложностей для «Лунок тем», «Карточек-боссов»,
+   «Аудирования-реакции», «Слово-дженги» и «Трио».
+   HSK N — кумулятивно (HSK 1..N), HSK 7–9 — все уровни,
+   «Счётные слова» — только 67 счётных слов. */
+var HSK3_DATA = window.INWORDS_HSK3 || null;
+var HSK_DIFFS = [
+  {key:'h1',  name:'HSK 1',        label:'HSK 1',        sub:'только HSK 1', ico:'🟢'},
+  {key:'h2',  name:'HSK 2',        label:'HSK 2',        sub:'HSK 1–2',      ico:'🟢'},
+  {key:'h3',  name:'HSK 3',        label:'HSK 3',        sub:'HSK 1–3',      ico:'🟡'},
+  {key:'h4',  name:'HSK 4',        label:'HSK 4',        sub:'HSK 1–4',      ico:'🟡'},
+  {key:'h5',  name:'HSK 5',        label:'HSK 5',        sub:'HSK 1–5',      ico:'🟠'},
+  {key:'h6',  name:'HSK 6',        label:'HSK 6',        sub:'HSK 1–6',      ico:'🔴'},
+  {key:'h79', name:'HSK 7–9',      label:'HSK 7–9',      sub:'все уровни',   ico:'🟣'},
+  {key:'cw',  name:'Счётные слова', label:'Счётные слова', sub:'только счётные слова', ico:'🔢'}
+];
+var HSK_DIFF_MAP = {};
+(function(){ for(var i = 0; i < HSK_DIFFS.length; i++) HSK_DIFF_MAP[HSK_DIFFS[i].key] = HSK_DIFFS[i]; })();
+/* старые сохранённые значения: 0/1/2 (Легко HSK 1–2 / Средне HSK 3–4 / Сложно HSK 5–6)
+   и старые ключи «Лунок тем» → ближайший новый уровень */
+var HSK_OLD_NUM = {0:'h2', 1:'h4', 2:'h6'};
+var HSK_OLD_KEYS = {all:'h79', easy:'h2', mid:'h4', hard:'h6'};
+function hskDiffKey(d){
+  if(typeof d === 'string'){
+    if(HSK_DIFF_MAP[d]) return d;
+    if(HSK_OLD_KEYS[d]) return HSK_OLD_KEYS[d];
+  }
+  if(d === 0 || d === 1 || d === 2) return HSK_OLD_NUM[d];
+  if(typeof d === 'string' && /^[0-7]$/.test(d)){
+    var nn = +d;
+    if(nn <= 2) return HSK_OLD_NUM[nn];
+    return HSK_DIFFS[nn].key;
+  }
+  return 'h1';
+}
+function hskDiffInfo(d){ return HSK_DIFF_MAP[hskDiffKey(d)] || HSK_DIFFS[0]; }
+function hskDiffIndex(d){
+  var k = hskDiffKey(d);
+  for(var i = 0; i < HSK_DIFFS.length; i++) if(HSK_DIFFS[i].key === k) return i;
+  return 0;
+}
+var HSK_POOL_CACHE = {};
+/* пул слов сложности: h1..h6 — кумулятивно, h79 — все, cw — только счётные слова */
+function hskPool(diff){
+  diff = hskDiffKey(diff);
+  if(HSK_POOL_CACHE[diff]) return HSK_POOL_CACHE[diff];
+  var raw = [], out = [], seen = {}, i, j, w;
+  try{
+    if(diff === 'cw'){
+      raw = (HSK3_DATA && HSK3_DATA.classifiers) || [];
+    }else if(HSK3_DATA && HSK3_DATA.levels){
+      var lv = HSK3_DATA.levels, order = ['1','2','3','4','5','6','7-9'];
+      var upto = diff === 'h79' ? 7 : parseInt(diff.charAt(1), 10);
+      for(i = 0; i < upto; i++){
+        var arr = lv[order[i]] || [];
+        for(j = 0; j < arr.length; j++) raw.push(arr[j]);
+      }
+    }
+  }catch(e){ raw = []; }
+  if(!raw.length){
+    // аварийный запас, если hsk3.js не загрузился
+    var oldLv = (diff === 'h1' || diff === 'h2') ? 2 : ((diff === 'h3' || diff === 'h4') ? 4 : 6);
+    try{ raw = A.pools(oldLv).cum; }catch(e2){ raw = []; }
+  }
+  for(i = 0; i < raw.length; i++){
+    w = raw[i];
+    if(!w || !w.h || !w.p || !w.r) continue;
+    if(w.n != null && seen[w.n]) continue;
+    if(w.n != null) seen[w.n] = 1;
+    out.push(w);
+  }
+  return (HSK_POOL_CACHE[diff] = out);
+}
+/* быстрая проверка «слово из словаря входит в выбранный пул» (для «Лунок тем») */
+var HSK_DIFF_NS = {};
+function hskWordInDiff(w, diff){
+  diff = hskDiffKey(diff);
+  if(!w) return false;
+  if(!HSK_DIFF_NS[diff]){
+    var pool = hskPool(diff), m = {}, i;
+    for(i = 0; i < pool.length; i++) m[pool[i].n] = 1;
+    HSK_DIFF_NS[diff] = m;
+  }
+  return !!HSK_DIFF_NS[diff][w.n];
+}
+
 /* ---------------- данные алфавитов ---------------- */
 /* хирагана/катакана: r — чтение, ru — как читать по-русски,
    h/k — глиф, a — мнемоника-образ (ассоциация) */
@@ -286,11 +372,24 @@ function learnSets(){
       w = arr[i]; s = wChars(w);
       if(s){ S.jump[s] = 1; }
     }
-    // «Аудирование-реакция» доступно на всех уровнях HSK 1–6 (3 уровня сложности)
+    // «Пазлы HSK» по-прежнему на старом банке HSK 1–6
     arr = A.pools(6).cum;
     for(i = 0; i < arr.length; i++){
       w = arr[i]; s = wChars(w);
-      if(s){ S.hskpz[s] = 1; S.boss.cn[s] = 1; S.ear[s] = 1; S.jenga[s] = 1; S.trio[s] = 1; }
+      if(s) S.hskpz[s] = 1;
+    }
+    // v22: «Аудирование-реакция», «Слово-дженга», «Трио» и «Карточки-боссы»
+    // используют новые пулы HSK 1..7–9 + «Счётные слова»
+    var newSeen = {}, arrNew = [];
+    try{ arrNew = hskPool('h79').concat(hskPool('cw')); }catch(e2){ arrNew = []; }
+    for(i = 0; i < arrNew.length; i++){
+      w = arrNew[i];
+      if(!w || !w.h || !w.r) continue;
+      var nk = w.n != null ? w.n : ('t:' + w.h + '|' + w.p);
+      if(newSeen[nk]) continue;
+      newSeen[nk] = 1;
+      s = wChars(w);
+      if(s){ S.boss.cn[s] = 1; S.ear[s] = 1; S.jenga[s] = 1; S.trio[s] = 1; }
       for(var bl = 0; bl < 2; bl++){
         var blang = bl === 0 ? 'ja' : 'ko';
         var binfo = learnInfo(blang, w);
@@ -319,11 +418,13 @@ function learnSets(){
   }catch(e){}
   // «Лунки тем»: слово доступно, если при каком-то числе слов на тему оно попадает в темы-кандидаты
   try{
-    for(var ni = 0; ni < TH_NEED_OPTS.length; ni++){
-      var cands = thCandidates(TH_NEED_OPTS[ni]);
-      for(var ci = 0; ci < cands.length; ci++){
-        var cws = cands[ci].words;
-        for(var wi = 0; wi < cws.length; wi++){ s = wChars(cws[wi]); if(s) S.holes[s] = 1; }
+    for(var hdi = 0; hdi < HSK_DIFFS.length; hdi++){
+      for(var ni = 0; ni < TH_NEED_OPTS.length; ni++){
+        var cands = thCandidates(TH_NEED_OPTS[ni], HSK_DIFFS[hdi].key);
+        for(var ci = 0; ci < cands.length; ci++){
+          var cws = cands[ci].words;
+          for(var wi = 0; wi < cws.length; wi++){ s = wChars(cws[wi]); if(s) S.holes[s] = 1; }
+        }
       }
     }
   }catch(e){}
@@ -825,7 +926,7 @@ function renderGamesMenu(){
     '<b>Маджонг-слова</b><small>составь слова из плиток-иероглифов: 睡 + 觉 = спать</small>' +
     '<em>🏆 рекорд: ' + (rec.mah ? rec.mah + ' очков' : '—') + '</em></button>' +
     '<button class="gz-card" data-gz="holes"><span class="gz-ico">🕳️</span>' +
-    '<b>Лунки тем</b><small>6 случайных тем из всего словаря · от 3 до 25 слов в каждой</small>' +
+    '<b>Лунки тем</b><small>темы словаря и слов-групп: HSK 1–9 и счётные слова · от 3 до 25 слов в теме</small>' +
     '<em>🏆 рекорд: ' + (rec.holes ? rec.holes + ' очков' : '—') + '</em></button>' +
     '<button class="gz-card" data-gz="grid"><span class="gz-ico">🔎</span>' +
     '<b>Сетка иероглифов</b><small>найди в сетке 10×10 все иероглифы русского слова</small>' +
@@ -837,16 +938,16 @@ function renderGamesMenu(){
     '<b>Детектив</b><small>визуальная новелла: читай китайские улики и раскрой дело</small>' +
     '<em>🎁 дел раскрыто: ' + detAwards(st) + ' из ' + DET_CASES.length + '</em></button>' +
     '<button class="gz-card" data-gz="boss"><span class="gz-ico">👹</span>' +
-    '<b>Карточки-боссы</b><small>интервальные повторения как рейд: 6 боссов HSK 1–6, колода из 10 карточек · озвучка слов</small>' +
+    '<b>Карточки-боссы</b><small>интервальные повторения как рейд: 8 боссов — HSK 1–9 и счётные слова, колода из 10 карточек · озвучка слов</small>' +
     '<em>🏆 рекорд: ' + (rec.boss ? rec.boss + ' очков' : '—') + ' · ⚔️ побед: ' + (function(){ var n = 0; for(var bi = 0; bi < BOSSES.length; bi++) if(awards(st, 'boss' + BOSSES[bi].id)) n++; return n; })() + '/' + BOSSES.length + '</em></button>' +
     '<button class="gz-card" data-gz="ear"><span class="gz-ico">👂</span>' +
-    '<b>Аудирование-реакция</b><small>слышишь слово — быстро открываешь нужную из трёх дверей · 3 уровня HSK и выбор, что показывать: иероглифы / пиньинь / перевод</small>' +
+    '<b>Аудирование-реакция</b><small>слышишь слово — быстро открываешь нужную из трёх дверей · HSK 1–9 и счётные слова · что показывать: иероглифы / пиньинь / перевод</small>' +
     '<em>🏆 рекорд: ' + (rec.ear ? rec.ear + ' очков' : '—') + ' · 🎁 наград: ' + awards(st, 'ear') + '</em></button>' +
     '<button class="gz-card" data-gz="jenga"><span class="gz-ico">🧱</span>' +
     '<b>Слово-дженга</b><small>верный ответ — новый блок наверх, ошибка — башня шатается · слова из твоих ошибок и повторений</small>' +
     '<em>🏆 рекорд: ' + (rec.jenga ? rec.jenga + ' блоков' : '—') + ' · 🎁 наград: ' + awards(st, 'jenga') + '</em></button>' +
     '<button class="gz-card" data-gz="trio"><span class="gz-ico">🎯</span>' +
-    '<b>Трио</b><small>иероглиф · пиньинь · перевод — соедини три карточки в тройку одного цвета · 3 уровня HSK, раунды без конца</small>' +
+    '<b>Трио</b><small>иероглиф · пиньинь · перевод — соедини три карточки в тройку одного цвета · HSK 1–9 и счётные слова, раунды без конца</small>' +
     '<em>🏆 рекорд: ' + (rec.trio ? rec.trio + ' троек' : '—') + ' · 🎁 наград: ' + awards(st, 'trio') + '</em></button>' +
     '<button class="gz-card" data-gz="gram"><span class="gz-ico">🏗️</span>' +
     '<b>Строитель грамматических структур</b><small>собери китайское предложение из кубиков по формуле структуры · перевод под формулой или за подсказкой · 3 уровня HSK</small>' +
@@ -2483,31 +2584,24 @@ function thSetNeed(n){
   st.thNeed = n;
   saveState(st);
 }
-/* сложность слов в «Лунках тем»: all / easy (HSK 1–2) / mid (HSK 3–4) / hard (HSK 5–6 и выше) */
-var TH_DIFFS = [['all', 'Все'], ['easy', 'HSK 1–2'], ['mid', 'HSK 3–4'], ['hard', 'HSK 5–6']];
+/* сложность слов в «Лунках тем» (v22): HSK 1..HSK 7–9 и «Счётные слова» */
+var TH_DIFFS = HSK_DIFFS;
 function thDiff(){
-  var st = loadState(), d = st.thDiff, i;
-  for(i = 0; i < TH_DIFFS.length; i++){ if(TH_DIFFS[i][0] === d) return d; }
-  return 'all';
+  var st = loadState();
+  return hskDiffKey(st.thDiff);
 }
 function thSetDiff(d){
-  var ok = false, i;
-  for(i = 0; i < TH_DIFFS.length; i++){ if(TH_DIFFS[i][0] === d) ok = true; }
-  if(!ok) return;
+  d = hskDiffKey(d);
+  if(!HSK_DIFF_MAP[d]) return;
   var st = loadState();
   st.thDiff = d;
   saveState(st);
 }
 function thDiffLabel(d){
-  for(var i = 0; i < TH_DIFFS.length; i++){ if(TH_DIFFS[i][0] === d) return TH_DIFFS[i][1]; }
-  return 'Все';
+  return hskDiffInfo(d).label;
 }
 function thWordDiffOk(w, diff){
-  if(!diff || diff === 'all') return true;
-  var l = parseInt(w && w.l, 10), g = '';
-  if(!(l >= 1)) return false;
-  if(l <= 2) g = 'easy'; else if(l <= 4) g = 'mid'; else g = 'hard';
-  return g === diff;
+  return hskWordInDiff(w, diff);
 }
 /* выбранные пользователем темы (id тем словаря), не больше TH_HOLES */
 function thPickedTopics(){
@@ -2553,7 +2647,26 @@ function thPileItem(id){
    ровно одна правильная лунка. */
 function thCandidates(need, diff){
   need = need || TH_NEED_DEF;
-  diff = diff || 'all';
+  diff = hskDiffKey(diff);
+  // «Счётные слова»: свои смысловые темы-группы классификаторов (hsk3.js → cwTopics)
+  if(diff === 'cw' && HSK3_DATA && HSK3_DATA.cwTopics && HSK3_DATA.cwTopics.length){
+    var cpool = hskPool('cw'), cby = {}, cc = [], ci, cj;
+    for(ci = 0; ci < cpool.length; ci++){ var chh = wChars(cpool[ci]); if(chh && !cby[chh]) cby[chh] = cpool[ci]; }
+    for(ci = 0; ci < HSK3_DATA.cwTopics.length; ci++){
+      var ct = HSK3_DATA.cwTopics[ci], cws = [], cseen = {};
+      var ctw = ct.words || [];
+      for(cj = 0; cj < ctw.length; cj++){
+        var cw = cby[ctw[cj]];
+        if(!cw || !cw.h || !cw.p || !cw.r) continue;
+        var chk = wChars(cw);
+        if(!chk || chk.length > 4 || cseen[chk]) continue;
+        cseen[chk] = 1; cws.push(cw);
+      }
+      if(cws.length < need) continue;
+      cc.push({id:1000 + ci, name:ct.name, emoji:ct.emoji || thTopicEmoji(ct.name, ci), words:shuffle(cws)});
+    }
+    return shuffle(cc);
+  }
   var D = window.INWORDS_DATA, src = (D && D.topics) || [];
   var cands = [], allH = {}, ti, i, j;
   for(ti = 0; ti < src.length; ti++){
@@ -2585,7 +2698,7 @@ function thCandidates(need, diff){
 /* темы для партии: выбранные пользователем (до 6) или случайные 6 из подходящих под сложность */
 function thPickTopics(need, diff, chosen){
   need = need || TH_NEED_DEF;
-  diff = diff || 'all';
+  diff = hskDiffKey(diff);
   if(chosen == null) chosen = thPickedTopics();
   var all = thCandidates(need, diff), holes = [], usedH = {}, i, j, pool = [];
   // слова «в процессе» — в приоритете: сначала темы, где они есть
@@ -2623,17 +2736,17 @@ function thPickTopics(need, diff, chosen){
   return holes;
 }
 function thSetupInfoHtml(need, diff, chosen){
-  diff = diff || thDiff();
+  diff = hskDiffKey(diff || thDiff());
   if(chosen == null) chosen = thPickedTopics();
   var cands = thCandidates(need, diff), byId = {}, okChosen = [], i;
   for(i = 0; i < cands.length; i++) byId[cands[i].id] = 1;
   for(i = 0; i < chosen.length; i++) if(byId[chosen[i]]) okChosen.push(chosen[i]);
   var holes = okChosen.length ? okChosen.length : Math.min(TH_HOLES, cands.length);
-  var D = window.INWORDS_DATA, all = (D && D.topics) ? D.topics.length : 0;
+  var D = window.INWORDS_DATA, all = (diff === 'cw' && HSK3_DATA && HSK3_DATA.cwTopics) ? HSK3_DATA.cwTopics.length : ((D && D.topics) ? D.topics.length : 0);
   return 'В партии: <b>' + holes + ' ' + thTopicsLabel(holes) + ' × ' + need + ' ' + thWordsLabel(need) + ' = ' + (holes * need) + ' слов</b>' +
-    (diff !== 'all' ? ' · сложность: <b>' + thDiffLabel(diff) + '</b>' : '') +
+    ' · сложность: <b>' + thDiffLabel(diff) + '</b>' +
     (okChosen.length ? ' · выбрано тем: <b>' + okChosen.length + '</b>' : '') + '<br>' +
-    'Подходящих тем' + (diff !== 'all' ? ' (' + thDiffLabel(diff) + ')' : ' в словаре') + ': <b>' + cands.length + '</b> из ' + all +
+    'Подходящих тем (' + thDiffLabel(diff) + '): <b>' + cands.length + '</b> из ' + all +
     (okChosen.length || !cands.length ? '' : ' · без выбора темы выберутся случайно');
 }
 function thWordsLabel(n){ return n === 3 ? 'слова' : 'слов'; }
@@ -2657,13 +2770,13 @@ function openHoles(){
     '<div class="mg-stat">🏆 <b>' + (rec || '—') + '</b></div></div>' +
     '<div class="mg-note">В центре — куча слов, а сверху — <b>лунки-темы</b>. Выбери слово и нажми на подходящую лунку ' +
     '(или наоборот: тему, затем слова). Верное слово падает в лунку, ошибка сбрасывает серию и показывает нужную тему. ' +
-    'Выбери сложность и темы ниже — или оставь случайный выбор из всего словаря!</div>' +
+    'Выбери сложность, число слов и темы ниже — или оставь случайный выбор: подходящие темы подберутся сами!</div>' +
     '<div class="th-setup">' +
     '<div class="th-setup-title">Сложность слов</div>' +
     '<div class="th-needs th-diffs" role="group" aria-label="Сложность слов">';
   for(i = 0; i < TH_DIFFS.length; i++){
     var df = TH_DIFFS[i];
-    h += '<button class="th-need th-diff' + (df[0] === diff ? ' on' : '') + '" data-th-diff="' + df[0] + '">' + df[1] + '</button>';
+    h += '<button class="th-need th-diff' + (df.key === diff ? ' on' : '') + '" data-th-diff="' + df.key + '" title="' + esc(df.sub || df.label) + '">' + esc(df.label) + '</button>';
   }
   h += '</div>' +
     '<div class="th-setup-title" style="margin-top:14px">Сколько слов в каждой теме?</div>' +
@@ -2725,7 +2838,7 @@ function startHoles(){
   body.innerHTML =
     '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
     '<div class="mg-title">🕳️ Лунки тем</div>' +
-    '<button class="th-gear" data-th="setup" title="Изменить сложность, число слов и темы">⚙ ' + need + ' ' + thWordsLabel(need) + (diff !== 'all' ? ' · ' + thDiffLabel(diff) : '') + '</button></div>' +
+    '<button class="th-gear" data-th="setup" title="Изменить сложность, число слов и темы">⚙ ' + need + ' ' + thWordsLabel(need) + ' · ' + thDiffLabel(diff) + '</button></div>' +
     '<div class="th-status"><span>⭐ <b id="thScore">0</b></span>' +
       '<span>✅ <b id="thDone">0</b>/' + total + '</span>' +
       '<span class="th-combo" id="thCombo"></span></div>' +
@@ -3912,13 +4025,17 @@ function detFinish(win){
    сегодня», потом новые/слабые), у босса 100 HP (верный ответ = −10), у игрока 3 ♥.
    Верный ответ: коробка 0→1→2→3→4→5, повтор через 1/3/7/14/30 дней; ошибка: коробка 0,
    повтор сегодня. Состояние — st.srs[lang][n] = {box, due, ok, bad, last}. */
+/* v22: 8 боссов — HSK 1..HSK 6, HSK 7–9 и «Счётные слова».
+   id 1..6 сохранены (награды boss1..boss6 не теряются), добавлены id 7 и 8. */
 var BOSSES = [
-  {id:1, emoji:'🐼', name:'Панда-стажёр', sub:'HSK 1', lv:1},
-  {id:2, emoji:'🐯', name:'Тигр-хозяин', sub:'HSK 1–2', lv:2},
-  {id:3, emoji:'🦊', name:'Лис-хитрюга', sub:'HSK 1–3', lv:3},
-  {id:4, emoji:'🐉', name:'Дракон-страж', sub:'HSK 1–4', lv:4},
-  {id:5, emoji:'🦁', name:'Лев-владыка', sub:'HSK 1–5', lv:5},
-  {id:6, emoji:'👹', name:'Король демонов', sub:'HSK 1–6', lv:6}
+  {id:1, emoji:'🐼', name:'Панда-стажёр', sub:'HSK 1', lv:'h1'},
+  {id:2, emoji:'🐯', name:'Тигр-хозяин', sub:'HSK 1–2', lv:'h2'},
+  {id:3, emoji:'🦊', name:'Лис-хитрюга', sub:'HSK 1–3', lv:'h3'},
+  {id:4, emoji:'🐉', name:'Дракон-страж', sub:'HSK 1–4', lv:'h4'},
+  {id:5, emoji:'🦁', name:'Лев-владыка', sub:'HSK 1–5', lv:'h5'},
+  {id:6, emoji:'👹', name:'Король демонов', sub:'HSK 1–6', lv:'h6'},
+  {id:7, emoji:'🦅', name:'Орёл-небожитель', sub:'HSK 7–9', lv:'h79'},
+  {id:8, emoji:'🦉', name:'Сова-счетовод', sub:'Счётные слова', lv:'cw'}
 ];
 var BOSS_IVL = [0, 1, 3, 7, 14, 30];
 var BOSS_CARDS = 10, BOSS_HP = 100, BOSS_LIVES = 3;
@@ -3933,7 +4050,7 @@ function bossPool(lang, lv){
   var key = lang + lv;
   if(bossPoolCache[key]) return bossPoolCache[key];
   var raw = [], out = [], i;
-  try{ raw = A.pools(lv).cum; }catch(e){ raw = []; }
+  try{ raw = hskPool(lv); }catch(e){ raw = []; }
   for(i = 0; i < raw.length; i++){
     var w = raw[i]; if(!w || !w.r) continue;
     var info = learnInfo(lang, w);
@@ -4241,24 +4358,18 @@ function bossFinish(win){
 
 /* ================= АУДИРОВАНИЕ-РЕАКЦИЯ =================
    Звучит китайское слово — на 3 дверях крупно написаны иероглифы, пиньинь и перевод,
-   нужно быстро открыть нужную дверь. Три уровня сложности: Легко (HSK 1–2),
-   Средне (HSK 3–4), Сложно (HSK 5–6); выбор хранится в st.erDiff.
+   нужно быстро открыть нужную дверь. v22: 8 уровней сложности — HSK 1..HSK 6,
+   HSK 7–9 (все уровни) и «Счётные слова»; выбор хранится в st.erDiff (ключ h1..h79/cw,
+   старые 0/1/2 мигрируют в h2/h4/h6).
    Галочки «что показывать на дверях» (иероглифы/пиньинь/перевод) хранятся в st.erShow.
    Верный ответ: 50 + до 100 очков за скорость + бонус за комбо; ошибка/таймаут: −♥.
    Каждые 5 верных ответов — новый уровень (таймер короче).
    За каждые 8 верных дверей за партию — награда. */
 var ER = null;
 var ER_DOORS = 3, ER_START_LIVES = 3, ER_AWARD_STEP = 8;
-var ER_DIFFS = [
-  {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
-  {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
-  {name:'Сложно', sub:'HSK 5–6', ico:'🔴'}
-];
+var ER_DIFFS = HSK_DIFFS;
 function erNow(){ return (window.performance && window.performance.now) ? window.performance.now() : Date.now(); }
-function earDiff(d){
-  d = +d;
-  return (d === 1 || d === 2) ? d : 0;
-}
+function earDiff(d){ return hskDiffKey(d); }
 /* что показывать на дверях (st.erShow): иероглифы, пиньинь, перевод; хотя бы одно должно остаться */
 var ER_SHOW_DEF = {zh:true, py:true, ru:true};
 function earShow(raw){
@@ -4270,22 +4381,21 @@ function earShow(raw){
 function earVisKey(w, sh){
   return (sh.zh ? wChars(w) : '') + '|' + (sh.py ? (w.p || '') : '') + '|' + (sh.ru ? earOptLabel(w) : '');
 }
-/* пул слов для выбранной сложности: 0 — HSK 1–2, 1 — HSK 3–4, 2 — HSK 5–6 */
+/* пул слов для выбранной сложности: ключ ('h1'..'h79','cw') или индекс 0..7.
+   h1..h6 — кумулятивно по стандарту HSK 3.0, h79 — все уровни, cw — только счётные слова. */
 function earPoolFor(diff){
-  diff = earDiff(diff);
+  var idx = 0, key;
+  if(typeof diff === 'string' && HSK_DIFF_MAP[diff]) idx = hskDiffIndex(diff);
+  else {
+    idx = +diff;
+    if(isNaN(idx) || idx < 0 || idx >= HSK_DIFFS.length) idx = 0;
+    idx = Math.floor(idx);
+  }
+  key = HSK_DIFFS[idx].key;
   earPoolFor.c = earPoolFor.c || {};
-  if(earPoolFor.c[diff]) return earPoolFor.c[diff];
+  if(earPoolFor.c[key]) return earPoolFor.c[key];
   var raw = [], out = [], seen = {}, i;
-  try{
-    if(diff === 0){
-      raw = A.pools(2).cum;
-    }else{
-      var hiLv = diff === 1 ? 4 : 6, loLv = diff === 1 ? 2 : 4;
-      var hi = A.pools(hiLv).cum, lo = A.pools(loLv).cum, lowSet = {};
-      for(i = 0; i < lo.length; i++) lowSet[lo[i].n] = 1;
-      for(i = 0; i < hi.length; i++) if(!lowSet[hi[i].n]) raw.push(hi[i]);
-    }
-  }catch(e){ raw = []; }
+  try{ raw = hskPool(key); }catch(e){ raw = []; }
   for(i = 0; i < raw.length; i++){
     var w = raw[i];
     if(!w || !w.h || !w.p || !w.r) continue;
@@ -4294,8 +4404,8 @@ function earPoolFor(diff){
     seen[s] = 1;
     out.push(w);
   }
-  if(!out.length && diff > 0) return earPoolFor(diff - 1);
-  return (earPoolFor.c[diff] = out);
+  if(!out.length && idx > 0) return earPoolFor(idx - 1);
+  return (earPoolFor.c[key] = out);
 }
 function earTimeLimit(lvl){ return Math.max(3600, 7000 - (lvl - 1) * 420); }
 function startEar(){
@@ -4338,11 +4448,11 @@ function earIntroPaint(){
     '(например, одни иероглифы без пиньиня). Услышь слово и быстро открой дверь, где оно написано: ' +
     'чем быстрее ответ — тем больше очков (🔊 повторит слово). Ошибка или конец времени отнимают ♥ (их три). ' +
     'Каждые 5 верных ответов — новый уровень (таймер короче), за каждые 8 верных дверей — награда!</p>' +
-    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs">';
+    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs er-diffs-hsk">';
   for(i = 0; i < ER_DIFFS.length; i++){
     var d = ER_DIFFS[i], cnt = 0;
-    try{ cnt = earPoolFor(i).length; }catch(e){}
-    h += '<button class="er-diff' + (i === cur ? ' on' : '') + '" data-er-diff="' + i + '">' +
+    try{ cnt = earPoolFor(d.key).length; }catch(e){}
+    h += '<button class="er-diff' + (d.key === cur ? ' on' : '') + '" data-er-diff="' + d.key + '">' +
       '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' слов</small></button>';
   }
   var sh = ER.show || ER_SHOW_DEF;
@@ -4411,7 +4521,7 @@ function earNext(){
   ER.lock = false;
   var st = document.getElementById('erStage');
   if(!st) return;
-  var df = ER_DIFFS[earDiff(ER.diff)];
+  var df = hskDiffInfo(ER.diff);
   var h = '<div class="er-board">' +
     '<div class="er-top"><div class="er-lvl"><span>Ур. <b>' + ER.lvl + '</b> · ' + df.ico + ' ' + df.name + '</span><span id="erCombo">комбо ×' + ER.combo + '</span></div>' +
       '<div class="er-timebar"><i id="erTimeFill" style="width:100%"></i></div></div>' +
@@ -4534,7 +4644,7 @@ function earFinish(){
   var stage = document.getElementById('erStage');
   var weak = weakTop(st, 4);
   var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
-  var df = ER_DIFFS[earDiff(ER.diff)];
+  var df = hskDiffInfo(ER.diff);
   if(stage){
     stage.innerHTML = '<div class="mg-fin er-fin"><h3>💔 Сердца закончились</h3>' +
       '<p>' + df.ico + ' Сложность: <b>' + df.name + '</b> (' + df.sub + ')' +
@@ -4558,11 +4668,7 @@ var JG = null;
 var JG_SHOW = 5, JG_START_LIVES = 3, JG_AWARD_STEP = 10, JG_TIMER_FROM = 10;
 /* v20: ответ показывается дольше, чтобы успеть прочитать слово, пиньинь и перевод */
 var JG_OK_DELAY = 2300, JG_BAD_DELAY = 3600, JG_FALL_DELAY = 2200;
-var JG_DIFFS = [
-  {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
-  {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
-  {name:'Сложно', sub:'HSK 5–6', ico:'🔴'}
-];
+var JG_DIFFS = HSK_DIFFS;
 var JG_COLORS = ['#FFE082', '#A5D6A7', '#90CAF9', '#CE93D8', '#FFAB91', '#80DEEA'];
 var JG_TYPES = {
   zh2ru: {ask:'Как переводится слово?'},
@@ -4573,7 +4679,7 @@ var JG_TYPES = {
   au2zh: {ask:'Слушай и выбери слово'}
 };
 function jgNow(){ return (window.performance && window.performance.now) ? window.performance.now() : Date.now(); }
-function jgDiff(d){ d = +d; return (d === 1 || d === 2) ? d : 0; }
+function jgDiff(d){ return hskDiffKey(d); }
 function jgTimeLimit(lvl){
   if(lvl < JG_TIMER_FROM) return 0;
   return Math.max(4500, 9000 - (lvl - JG_TIMER_FROM) * 400);
@@ -4608,7 +4714,10 @@ var jgPoolCache = null;
 function jgAllPool(){
   if(jgPoolCache) return jgPoolCache;
   var raw = [], out = [], seen = {}, i;
-  try{ raw = A.pools(6).cum; }catch(e){ raw = []; }
+  try{
+    raw = hskPool('h79').concat(hskPool('cw'));
+    // h79 уже включает все уровни HSK 1–9; уникальность добьём по иероглифам ниже
+  }catch(e){ raw = []; }
   for(i = 0; i < raw.length; i++){
     var w = raw[i];
     if(!w || !w.h || !w.p || !w.r) continue;
@@ -4800,11 +4909,11 @@ function jgIntroPaint(){
     'Ошибка или конец времени отнимают ♥ (их три), верхний блок падает, а башня шатается. ' +
     'Каждые 5 уровней попадаются слова из твоих ошибок и повторений, с 10-го уровня включаются таймер и аудио-вопросы. ' +
     'За каждые ' + JG_AWARD_STEP + ' блоков — награда!</p>' +
-    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs">';
+    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs er-diffs-hsk">';
   for(i = 0; i < JG_DIFFS.length; i++){
     var d = JG_DIFFS[i], cnt = 0;
-    try{ cnt = earPoolFor(i).length; }catch(e){}
-    h += '<button class="er-diff' + (i === cur ? ' on' : '') + '" data-jg-diff="' + i + '">' +
+    try{ cnt = earPoolFor(d.key).length; }catch(e){}
+    h += '<button class="er-diff' + (d.key === cur ? ' on' : '') + '" data-jg-diff="' + d.key + '">' +
       '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' слов</small></button>';
   }
   h += '</div>' +
@@ -4841,7 +4950,7 @@ function jgNext(){
   JG.lock = false;
   var st = document.getElementById('jgStage');
   if(!st) return;
-  var df = JG_DIFFS[jgDiff(JG.diff)];
+  var df = hskDiffInfo(JG.diff);
   var weakTag = pick.weak ? (pick.hard ? (lvl % 5 === 0 ? '⭐ Из твоих ошибок' : '🔁 Повторение') : '📚 Из твоих слов') : '';
   var h = '<div class="jg-board">' +
     '<div class="er-top jg-top"><div class="er-lvl"><span>Ур. <b>' + lvl + '</b> · ' + df.ico + ' ' + df.name + '</span>' +
@@ -4978,7 +5087,7 @@ function jgFinish(){
   gsAdd('jenga', JG.ok, JG.bad, {best: rec.best});
   var st = loadState(), weak = weakTop(st, 4);
   var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
-  var df = JG_DIFFS[jgDiff(JG.diff)];
+  var df = hskDiffInfo(JG.diff);
   var stage = document.getElementById('jgStage');
   if(stage){
     stage.innerHTML = '<div class="mg-fin er-fin"><h3>💥 Башня рухнула</h3>' +
@@ -5003,12 +5112,8 @@ function jgFinish(){
    В каждом раунде до 2 слов из ошибок/повторений/«в процессе»; за собранный раунд — награда. */
 var TR = null;
 var TR_WORDS = 5, TR_PICK_DELAY = 230, TR_BAD_DELAY = 560;
-var TR_DIFFS = [
-  {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
-  {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
-  {name:'Сложно', sub:'HSK 5–6', ico:'🔴'}
-];
-function trDiff(d){ d = +d; return (d === 1 || d === 2) ? d : 0; }
+var TR_DIFFS = HSK_DIFFS;
+function trDiff(d){ return hskDiffKey(d); }
 function trRu(w){ return shortTr(w && w.r); }
 function trRuKey(w){ return trRu(w).toLowerCase().replace(/ё/g, 'е'); }
 function trKeysNew(){ return {h:{}, p:{}, r:{}}; }
@@ -5120,11 +5225,11 @@ function trIntroPaint(){
     'Ошибка добавляет лишний ход. Раунды идут без конца: слова из выбранной сложности не повторяются, пока не закончится весь пул, а потом круг начинается заново — можно собрать хоть 1000 слов! ' +
     'В каждом раунде встречаются слова из твоих ошибок и повторений, а за собранный раунд дают награду 🎁. ' +
     'Когда захочешь остановиться — нажми «🏁 Завершить»: рекорд — больше всего троек за одну партию!</p>' +
-    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs">';
+    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs er-diffs-hsk">';
   for(i = 0; i < TR_DIFFS.length; i++){
     var d = TR_DIFFS[i], cnt = 0;
-    try{ cnt = earPoolFor(i).length; }catch(e){}
-    h += '<button class="er-diff' + (i === cur ? ' on' : '') + '" data-tr-diff="' + i + '">' +
+    try{ cnt = earPoolFor(d.key).length; }catch(e){}
+    h += '<button class="er-diff' + (d.key === cur ? ' on' : '') + '" data-tr-diff="' + d.key + '">' +
       '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' слов</small></button>';
   }
   h += '</div>' +
@@ -5166,7 +5271,7 @@ function trNextRound(){
   }while(rowOk && guard < 40);
   TR.order = {h:hO, p:pO, r:rO};
   TR.lock = false;
-  var df = TR_DIFFS[trDiff(TR.diff)];
+  var df = hskDiffInfo(TR.diff);
   var stage = document.getElementById('trStage');
   if(!stage) return;
   stage.innerHTML = '<div class="tr-board">' +
@@ -5321,7 +5426,7 @@ function trFinish(){
   var g = (sv && sv.g) || ((st.gs && st.gs.trio) || {});
   var weak = weakTop(st, 4);
   var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
-  var df = TR_DIFFS[trDiff(TR.diff)];
+  var df = hskDiffInfo(TR.diff);
   var stage = document.getElementById('trStage');
   if(stage){
     stage.innerHTML = '<div class="mg-fin er-fin"><h3>🏁 Партия завершена!</h3>' +
@@ -6028,6 +6133,7 @@ document.addEventListener('click', function(e){
     if(ER && ER.stage === 'intro'){
       ER.diff = earDiff(erD.getAttribute('data-er-diff'));
       var stEr = loadState(); stEr.erDiff = ER.diff; saveState(stEr);
+      // при смене сложности сбрасываем кэш текущего пула не нужно — пулы кэшируются по ключу
       earIntroPaint();
     }
     return;
