@@ -372,6 +372,14 @@ function learnSets(){
       w = arr[i]; s = wChars(w);
       if(s){ S.jump[s] = 1; }
     }
+    // v23: «Прыжки» на новых пулах HSK 1–7–9 (без «Счётных слов»)
+    try{
+      arr = hskPool('h79');
+      for(i = 0; i < arr.length; i++){
+        w = arr[i]; s = wChars(w);
+        if(s){ S.jump[s] = 1; }
+      }
+    }catch(eJ){}
     // «Пазлы HSK» по-прежнему на старом банке HSK 1–6
     arr = A.pools(6).cum;
     for(i = 0; i < arr.length; i++){
@@ -911,7 +919,7 @@ function renderGamesMenu(){
     '<b>Пазлы HSK</b><small>китайский · уровни 1–6 — собери картинку</small>' +
     '<em>🎁 наград: ' + hskTotal + '</em></button>' +
     '<button class="gz-card" data-gz="jump"><span class="gz-ico">🏃</span>' +
-    '<b>Прыжки</b><small>прыгай головой в верный ответ — расти в высоту</small>' +
+    '<b>Прыжки</b><small>прыгай головой в верный ответ — расти в высоту · HSK 1–9 и алфавиты</small>' +
     '<em>🏆 рекорд: ' + (rec.jump || 0) + ' м</em></button>' +
     '<button class="gz-card" data-gz="snake"><span class="gz-ico">🐍</span>' +
     '<b>Змейка</b><small>змейкой собери буквы слова среди кучи других</small>' +
@@ -1184,17 +1192,122 @@ function saveJzOpts(){
   st.jz = {pin: J.showPin !== false, tr: !!J.showTr};
   saveState(st);
 }
+/* v23: сложности «Прыжков» — HSK 1..HSK 6, HSK 7–9 (только HSK, без счётных слов)
+   плюс прежний режим «Алфавиты» (хирагана / катакана / хангыль). */
+var JZ_ALPHA_DIFF = {key:'alpha', name:'Алфавиты', label:'Алфавиты', sub:'хирагана · катакана · хангыль', ico:'🔤'};
+var JZ_DIFFS = HSK_DIFFS.slice(0, 7).concat([JZ_ALPHA_DIFF]);
+var JZ_DIFF_MAP = {};
+(function(){ for(var i = 0; i < JZ_DIFFS.length; i++) JZ_DIFF_MAP[JZ_DIFFS[i].key] = JZ_DIFFS[i]; })();
+function jzDiff(d){
+  if(d === 'alpha') return 'alpha';
+  var k = hskDiffKey(d);
+  return k === 'cw' ? 'h1' : k;
+}
+function jzDiffInfo(key){ return JZ_DIFF_MAP[jzDiff(key)] || JZ_DIFFS[0]; }
+function jzDiffBtnsHtml(cur){
+  var h = '', i;
+  for(i = 0; i < JZ_DIFFS.length; i++){
+    var d = JZ_DIFFS[i], sub = d.sub;
+    if(d.key !== 'alpha'){
+      var cnt = 0;
+      try{ cnt = earPoolFor(d.key).length; }catch(e){}
+      sub = d.sub + ' · ' + cnt + ' слов';
+    }
+    h += '<button class="er-diff' + (d.key === cur ? ' on' : '') + '" data-jz-diff="' + d.key + '">' +
+      '<b>' + d.ico + ' ' + d.name + '</b><small>' + sub + '</small></button>';
+  }
+  return h;
+}
+function jzPaintDiff(){
+  if(!J) return;
+  var box = document.getElementById('jzDiffs');
+  if(box) box.innerHTML = jzDiffBtnsHtml(J.diff);
+  var lbl = document.getElementById('jzDiffLbl');
+  if(lbl){ var di = jzDiffInfo(J.diff); lbl.textContent = di.ico + ' ' + di.name; }
+}
+function jzSetDiff(key){
+  if(!J) return;
+  key = jzDiff(key);
+  J.diff = key;
+  J.used = {}; J.lastN = null; J.lastType = null;
+  var st = loadState(); st.jzDiff = key; saveState(st);
+  jzPaintDiff();
+  J.pending = false; J.hitLock = false; J.reveal = null; J.revealDelay = 0; J.pendingAt = 0;
+  jzQuestion();
+}
+function jzPickWord(diff){
+  var pool = earPoolFor(diff);
+  if(!pool.length) return null;
+  var usedN = 0, k;
+  for(k in J.used){ if(J.used.hasOwnProperty(k)) usedN++; }
+  if(usedN >= Math.floor(pool.length * 0.75)) J.used = {};
+  var mustWeak = (J.correct > 0 && J.correct % 5 === 0);
+  if(Math.random() < 0.25 || mustWeak){
+    var weak = null;
+    try{ weak = jgPriorityPool(); }catch(e){}
+    if(weak && weak.length){
+      for(var i = 0; i < 80; i++){
+        var cw = weak[Math.floor(Math.random() * weak.length)];
+        if(!cw || cw.n === J.lastN || J.used[cw.n]) continue;
+        if(!hskWordInDiff(cw, diff)) continue;
+        return cw;
+      }
+    }
+  }
+  for(var t = 0; t < 250; t++){
+    var w = pool[Math.floor(Math.random() * pool.length)];
+    if(!w || J.used[w.n] || w.n === J.lastN) continue;
+    return w;
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function jzMakeHskQ(diff){
+  var pool = earPoolFor(diff), w = jzPickWord(diff);
+  if(!w || !pool.length) return null;
+  J.used[w.n] = 1; J.lastN = w.n;
+  var types = ['rt','ri','lw','lz'], type = types[Math.floor(Math.random() * types.length)];
+  for(var tt = 0; tt < 6 && type === J.lastType; tt++) type = types[Math.floor(Math.random() * types.length)];
+  J.lastType = type;
+  var wantTr = (type === 'rt' || type === 'lw');
+  function keyFn(c){ return wantTr ? shortTr(c.r) : wChars(c); }
+  var okVal = keyFn(w), seen = {}, arr = [{t:okVal, w:w}], guard = 0, pass, src, c, v;
+  seen[okVal] = 1;
+  for(pass = 0; pass < 2 && arr.length < 4; pass++){
+    src = pass === 0 ? pool : earPoolFor('h79');
+    guard = 0;
+    while(arr.length < 4 && guard++ < 600 && src.length){
+      c = src[Math.floor(Math.random() * src.length)];
+      if(!c || c.n === w.n) continue;
+      v = keyFn(c);
+      if(!v || seen[v]) continue;
+      seen[v] = 1; arr.push({t:v, w:c});
+    }
+  }
+  arr = shuffle(arr);
+  var opts = [], optsW = [], i;
+  for(i = 0; i < arr.length; i++){ opts.push(arr[i].t); optsW.push(arr[i].w); }
+  var prompt, what = '', big = null, audio = null, pin = '';
+  if(type === 'rt'){ prompt = 'Как переводится этот иероглиф?'; what = 'иероглиф'; big = wChars(w); pin = w.p || ''; }
+  else if(type === 'ri'){ prompt = 'Какой это иероглиф?'; what = 'перевод'; big = shortTr(w.r); }
+  else if(type === 'lw'){ prompt = 'Прослушай и выбери перевод'; what = 'аудио'; audio = w.h; }
+  else { prompt = 'Прослушай и выбери иероглиф'; what = 'аудио'; audio = w.h; }
+  return {kind:'hsk', type:type, prompt:prompt, what:what, big:big, pin:pin, audio:audio,
+          opts:opts, optsW:optsW, answer:okVal, w:w, item:null};
+}
 function startJump(){
   stopJump();
   var body = document.getElementById('jumpBody');
   if(!body) return;
   var st0 = loadState(), jo = st0.jz || {}, showPin = jo.pin !== false, showTr = jo.tr === true;
+  var diff0 = jzDiff(st0.jzDiff), di0 = jzDiffInfo(diff0);
   body.innerHTML =
     '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
     '<div class="mg-title">🏃 Прыжки</div>' +
-    '<div class="mg-stat"><span id="jzLives">♥♥♥</span> · <b id="jzH">0 м</b></div></div>' +
+    '<div class="mg-stat"><span id="jzLives">♥♥♥</span> · <b id="jzH">0 м</b><small class="jz-dlbl" id="jzDiffLbl">' + di0.ico + ' ' + di0.name + '</small></div></div>' +
     '<div class="mg-note">W / ↑ / пробел — прыжок · A D / ← → — влево-вправо (на телефоне — кнопки ниже). ' +
     'Прыгай головой в блок с верным ответом: зелёный = растёшь в высоту, красный = ошибка.</div>' +
+    '<div class="jz-diffbox"><div class="er-diffs-h">Выбери сложность:</div>' +
+      '<div class="er-diffs er-diffs-hsk" id="jzDiffs">' + jzDiffBtnsHtml(diff0) + '</div></div>' +
     '<div class="jz-opts">' +
       '<label class="jz-chk"><input type="checkbox" id="jzShowPin"' + (showPin ? ' checked' : '') + '><span>Показывать пиньинь</span></label>' +
       '<label class="jz-chk"><input type="checkbox" id="jzShowTr"' + (showTr ? ' checked' : '') + '><span>Показывать перевод</span></label>' +
@@ -1208,38 +1321,52 @@ function startJump(){
   J = {cv:cv, ctx:cv.getContext('2d'), W:600, H:440, px:283, py:388, vy:0,
        onGround:true, lives:3, height:0, correct:0, wrong:0, aw:0, rowY:192,
        blocks:[], q:null, lastKind:null, pending:false, pendingAt:0, revealDelay:0, hitLock:false,
-       showPin:showPin, showTr:showTr, reveal:null,
+       showPin:showPin, showTr:showTr, reveal:null, diff:diff0, used:{}, lastN:null, lastType:null,
        toast:'', toastT:0, toastMs:1000, toastOk:true, over:false, raf:0, keys:{l:false, r:false}};
   var cp = document.getElementById('jzShowPin'), ct = document.getElementById('jzShowTr');
   if(cp) cp.addEventListener('change', function(){ if(J){ J.showPin = cp.checked; saveJzOpts(); cp.blur(); } });
   if(ct) ct.addEventListener('change', function(){ if(J){ J.showTr = ct.checked; saveJzOpts(); ct.blur(); } });
   jzQuestion();
   J.raf = requestAnimationFrame(jzFrame);
+  window.__jzJ = J;                                   // отладочный доступ (проверка механики)
+  window.__jzFn = {q:jzQuestion, hit:jzHit, over:jzOver};
 }
 function stopJump(){
   if(!J) return;
   J.over = true;
   if(J.raf) cancelAnimationFrame(J.raf);
+  if(window.__jzJ === J){ window.__jzJ = null; window.__jzFn = null; }
   J = null;
 }
 function jzQuestion(){
-  var q;
-  if(Math.random() < 0.5){
+  if(!J) return;
+  var q = null;
+  if(J.diff === 'alpha'){
     var keys = ['hira', 'kata', 'hang'];
     q = makeQuestion(ALPHABETS[keys[Math.floor(Math.random() * 3)]], J.lastKind);
+    J.lastKind = (q.kind === 'read2' || q.kind === 'find') ? q.kind : null;
   }else{
-    q = makeHskQuestion(1 + Math.floor(Math.random() * 3), {});
+    q = jzMakeHskQ(J.diff);
+    J.lastKind = null;
+    if(!q){
+      q = makeQuestion(ALPHABETS[keys[Math.floor(Math.random() * 3)]], J.lastKind);
+      J.lastKind = (q.kind === 'read2' || q.kind === 'find') ? q.kind : null;
+    }
   }
-  J.lastKind = (q.kind === 'read2' || q.kind === 'find') ? q.kind : null;
   J.q = q;
   J.reveal = null; J.revealDelay = 0; J.pendingAt = 0;
   var n = Math.min(q.opts.length, 8), gap = 8, x0 = 20;
   var bw = (J.W - 40 - gap * (n - 1)) / n;
   J.blocks = [];
   for(var i = 0; i < n; i++){
-    var txt = String(q.opts[i]), hz = /[\u4e00-\u9fff]/.test(txt);
+    var txt = String(q.opts[i]), hz = /[\u4e00-\u9fff]/.test(txt), ow = q.optsW && q.optsW[i];
+    var pin = '', tr = '';
+    if(hz){
+      pin = (ow && ow.p) ? ow.p : cnPinyin(txt);
+      tr = (ow && ow.r) ? shortTr(ow.r) : shortTr(cnRu(txt));
+    }
     J.blocks.push({x:x0 + i * (bw + gap), w:bw, h:86,
-                   t:txt, hz:hz, pin:hz ? cnPinyin(txt) : '', tr:hz ? shortTr(cnRu(txt)) : '',
+                   t:txt, hz:hz, pin:pin, tr:tr,
                    ok:(q.opts[i] === q.answer), state:0});
   }
   if(q.audio){
@@ -1299,9 +1426,11 @@ function jzOver(){
   var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
   var fin = document.getElementById('jzFin');
   if(fin){
+    var jdi = jzDiffInfo(J.diff);
     fin.style.display = 'block';
     fin.innerHTML = '<h3>🏁 Игра окончена</h3>' +
-      '<p>Высота: <b>' + J.height + ' м</b> · верных ответов: <b>' + J.correct + '</b> · точность: <b>' + accPct(g) + '%</b><br>' +
+      '<p>' + jdi.ico + ' Сложность: <b>' + jdi.name + '</b> (' + jdi.sub + ')<br>' +
+      'Высота: <b>' + J.height + ' м</b> · верных ответов: <b>' + J.correct + '</b> · точность: <b>' + accPct(g) + '%</b><br>' +
       'Рекорд: <b>' + rec.best + ' м</b>' + (rec.isRec ? ' 🏆 новый!' : '') +
       (J.aw ? '<br>🎁 наград собрано: +' + J.aw : '') + '</p>' + weakTxt +
       '<div class="row2"><button class="btn know" data-jz="again">Ещё раз</button>' +
@@ -5929,6 +6058,12 @@ document.addEventListener('click', function(e){
       startGram();
       A.show('scr-gram');
     }
+    return;
+  }
+  // выбор сложности в прыжках
+  var jdb = t.closest('[data-jz-diff]');
+  if(jdb){
+    jzSetDiff(jdb.getAttribute('data-jz-diff'));
     return;
   }
   // аудио-вопрос в прыжках: клик по полю повторяет озвучку
