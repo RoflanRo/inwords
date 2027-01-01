@@ -958,7 +958,7 @@ function renderGamesMenu(){
     '<b>Трио</b><small>иероглиф · пиньинь · перевод — соедини три карточки в тройку одного цвета · HSK 1–9 и счётные слова, раунды без конца</small>' +
     '<em>🏆 рекорд: ' + (rec.trio ? rec.trio + ' троек' : '—') + ' · 🎁 наград: ' + awards(st, 'trio') + '</em></button>' +
     '<button class="gz-card" data-gz="gram"><span class="gz-ico">🏗️</span>' +
-    '<b>Строитель грамматических структур</b><small>собери китайское предложение из кубиков по формуле структуры · перевод под формулой или за подсказкой · 3 уровня HSK</small>' +
+    '<b>Строитель грамматических структур</b><small>собери китайское предложение из кубиков по формуле структуры · перевод под формулой или за подсказкой · 6 уровней HSK 1–6</small>' +
     '<em>🏆 рекорд: ' + (rec.gram ? rec.gram + ' очков' : '—') + ' · 🎁 наград: ' + awards(st, 'gram') + '</em></button>' +
     '</div>';
   el.innerHTML = h;
@@ -5572,41 +5572,66 @@ function trFinish(){
   fanfare();
 }
 
-/* ================= СТРОИТЕЛЬ ГРАММАТИЧЕСКИХ СТРУКТУР (CN, v20) =================
+/* ================= СТРОИТЕЛЬ ГРАММАТИЧЕСКИХ СТРУКТУР (CN, v24) =================
    Сверху — карточка структуры (название, формула, значение), под формулой — русский перевод
    предложения (или кнопка-подсказка «Показать перевод» за +1 ошибку, если включён режим «спрятать»).
    Посередине — поле сборки: слоты предложения, знаки препинания стоят на своих местах.
    Снизу — перемешанные кубики со словами: перетаскиваются в слот (drag&drop) или ставятся тапом
    (тап по кубику — в первый свободный слот, тап по кубику в поле — вернуть в банк).
-   На «Сложно» в банке 1–2 лишних кубика. Партия: 8 предложений; за каждые 2 собранных — награда.
-   Очки: 10 за предложение минус 2 за каждую ошибку/подсказку (минимум 2). Рекорд — максимум очков
-   за партию; ошибки по структурам копятся в «слабых местах» (st.weak['gr:'+id]) и чаще попадаются. */
+   Сложности (6) — уровни HSK 1..HSK 6: пул предложений = предложения структур своего уровня
+   (lv структуры из grammar.js). На HSK 5–6 в банке 1–2 лишних кубика. Партия: 8 предложений;
+   за каждые 2 собранных — награда. Очки: 10 за предложение минус 2 за каждую ошибку/подсказку
+   (минимум 2). Рекорд — максимум очков за партию; ошибки по структурам копятся в «слабых местах»
+   (st.weak['gr:'+id]) и чаще попадаются. */
 var GR = null;
 var GR_QS = 8, GR_AWARD_STEP = 2;
 var GR_DIFFS = [
-  {name:'Легко',  sub:'HSK 1–2', ico:'🟢'},
-  {name:'Средне', sub:'HSK 3–4', ico:'🟡'},
-  {name:'Сложно', sub:'HSK 5–6 + 1–2 лишних кубика', ico:'🔴'}
+  {key:'h1', name:'HSK 1', sub:'простые структуры', ico:'🟢'},
+  {key:'h2', name:'HSK 2', sub:'структуры HSK 2', ico:'🟢'},
+  {key:'h3', name:'HSK 3', sub:'структуры HSK 3', ico:'🟡'},
+  {key:'h4', name:'HSK 4', sub:'структуры HSK 4', ico:'🟡'},
+  {key:'h5', name:'HSK 5', sub:'структуры HSK 5 + 1–2 лишних кубика', ico:'🟠'},
+  {key:'h6', name:'HSK 6', sub:'структуры HSK 6 + 1–2 лишних кубика', ico:'🔴'}
 ];
+var GR_DIFF_MAP = {};
+(function(){ for(var i = 0; i < GR_DIFFS.length; i++) GR_DIFF_MAP[GR_DIFFS[i].key] = GR_DIFFS[i]; })();
+/* старые сохранённые значения: 0 (Легко HSK 1–2) → h1, 1 (Средне HSK 3–4) → h3, 2 (Сложно) → h5 */
+var GR_OLD_NUM = {0:'h1', 1:'h3', 2:'h5'};
+function grDiff(d){
+  if(typeof d === 'string'){
+    if(GR_DIFF_MAP[d]) return d;
+    if(GR_OLD_NUM[d] !== undefined) return GR_OLD_NUM[d];
+    return 'h1';
+  }
+  if(d === 0 || d === 1 || d === 2) return GR_OLD_NUM[d];
+  return 'h1';
+}
+function grDiffIndex(key){
+  key = grDiff(key);
+  for(var i = 0; i < GR_DIFFS.length; i++) if(GR_DIFFS[i].key === key) return i;
+  return 0;
+}
+function grDiffInfo(d){ return GR_DIFFS[grDiffIndex(d)] || GR_DIFFS[0]; }
+function grLv(diff){ return grDiffIndex(diff) + 1; }
 var GR_PUNCT = '，。？！、；：';
 var GR_DISTRACT = ['但是','可是','所以','因为','如果','而且','或者','还是','已经','可以','应该','没有','不是','会','能','要','了','的','吗','呢','吧','也','都','就','还','很','太','真','把','被','比','跟','对','在','有','是','和','让'];
-function grDiff(d){ d = +d; return (d === 1 || d === 2) ? d : 0; }
 function grData(){
   var d = window.INWORDS_GRAMMAR || {}, st = {}, arr = d.structures || [], ss = d.sentences || [], i, out = [];
   for(i = 0; i < arr.length; i++) if(arr[i] && arr[i].id) st[arr[i].id] = arr[i];
   for(i = 0; i < ss.length; i++){
     var x = ss[i], s = x && st[x.s];
     if(!x || !s || !x.b || !x.b.length) continue;
-    out.push({idx:i, id:x.s, d:+x.d || 1, st:s, b:x.b, p:x.p || '', r:x.r || ''});
+    var lv = +s.lv;
+    if(!(lv >= 1 && lv <= 6)) lv = 1;
+    out.push({idx:i, id:x.s, lv:lv, st:s, b:x.b, p:x.p || '', r:x.r || ''});
   }
   return out;
 }
 var grCache = null;
 function grAll(){ if(!grCache) grCache = grData(); return grCache; }
 function grPool(diff){
-  diff = grDiff(diff);
-  var all = grAll(), out = [], i;
-  for(i = 0; i < all.length; i++) if(all[i].d === diff + 1) out.push(all[i]);
+  var lv = grLv(diff), all = grAll(), out = [], i;
+  for(i = 0; i < all.length; i++) if(all[i].lv === lv) out.push(all[i]);
   return out;
 }
 function grWeakWeight(st, id){ var w = st && st.weak && st.weak['gr:' + id]; return (w && w.n) || 0; }
@@ -5638,6 +5663,7 @@ function startGram(){
   var st0 = loadState(), rec = (st0.rec && st0.rec.gram) || 0;
   GR = {stage:'intro', diff:grDiff(st0.grDiff), hideTr:!!st0.grHide, rec:rec, qs:[], qi:0, q:null,
         lock:true, timer:0, score:0, ok:0, bad:0, moves:0, awGot:0, saved:false, over:false, dragId:null};
+  window.__grJ = GR; window.__grFn = {prep:grPrep, pick:grPickQuestions, diff:grDiff, info:grDiffInfo};  // отладочный доступ (проверка механики)
   body.innerHTML =
     '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
     '<div class="mg-title gr-title">🏗️ Строитель грамматических структур</div>' +
@@ -5657,6 +5683,7 @@ function stopGram(){
     if(GR.stage === 'play' || GR.stage === 'fin'){ try{ grSaveRun(); }catch(e){} }
     GR.over = true;
     if(GR.timer) clearTimeout(GR.timer);
+    if(window.__grJ === GR){ window.__grJ = null; }
   }
   GR = null;
 }
@@ -5679,12 +5706,13 @@ function grIntroPaint(){
     'В поле сборки — пустые места для блоков (запятые и точки уже стоят на своих местах). Внизу — перемешанные кубики со словами: ' +
     'перетащи кубик в нужное место или просто нажми на него — он встанет в первое свободное место. Нажми на кубик в поле, чтобы вернуть его обратно. ' +
     'Когда всё расставлено, нажми «Проверить»: каждая ошибка или открытая подсказка отнимает 2 очка (максимум 10 за предложение). ' +
-    'В партии ' + GR_QS + ' предложений, за каждые ' + GR_AWARD_STEP + ' собранных — награда 🎁. На «Сложно» в наборе есть 1–2 лишних кубика!</p>' +
-    '<div class="er-diffs-h">Выбери сложность:</div><div class="er-diffs">';
+    'В партии ' + GR_QS + ' предложений, за каждые ' + GR_AWARD_STEP + ' собранных — награда 🎁. ' +
+    'Выбери уровень HSK 1–6: структуры и примеры подобраны по уровням. На HSK 5–6 в наборе есть 1–2 лишних кубика!</p>' +
+    '<div class="er-diffs-h">Выбери сложность (уровень HSK):</div><div class="er-diffs">';
   for(i = 0; i < GR_DIFFS.length; i++){
     var d = GR_DIFFS[i], cnt = 0;
-    try{ cnt = grPool(i).length; }catch(e){}
-    h += '<button class="er-diff' + (i === cur ? ' on' : '') + '" data-gr-diff="' + i + '">' +
+    try{ cnt = grPool(d.key).length; }catch(e){}
+    h += '<button class="er-diff' + (d.key === cur ? ' on' : '') + '" data-gr-diff="' + d.key + '">' +
       '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' предл.</small></button>';
   }
   h += '</div>' +
@@ -5723,7 +5751,7 @@ function grPrep(q){
   }
   var bank = [];
   for(i = 0; i < blocks.length; i++) bank.push({t:blocks[i], extra:false});
-  if(grDiff(GR.diff) === 2){
+  if(grLv(GR.diff) >= 5){
     var need = 1 + (Math.random() < 0.5 ? 1 : 0), pool = shuffle(GR_DISTRACT), used = {};
     for(i = 0; i < blocks.length; i++) used[blocks[i]] = 1;
     for(i = 0; i < pool.length && need > 0; i++){
@@ -5769,7 +5797,7 @@ function grPaint(){
   if(!GR || !GR.q) return;
   var q = GR.q, stage = document.getElementById('grStage');
   if(!stage) return;
-  var df = GR_DIFFS[grDiff(GR.diff)], i, h = '', qn = GR.qi + 1, placedN = 0;
+  var df = grDiffInfo(GR.diff), i, h = '', qn = GR.qi + 1, placedN = 0;
   h += '<div class="gr-board">' +
     '<div class="er-top gr-top"><div class="er-lvl"><span>Предложение <b>' + qn + '</b>/' + GR.qs.length + ' · ' + df.ico + ' ' + df.name + '</span>' +
       '<span>⭐ <b>' + GR.score + '</b> очков · ✗ <b>' + GR.bad + '</b></span></div></div>';
@@ -5922,7 +5950,7 @@ function grFinish(){
   var g = (sv && sv.g) || ((st.gs && st.gs.gram) || {});
   var weak = weakTop(st, 4);
   var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
-  var df = GR_DIFFS[grDiff(GR.diff)], aw = GR.awGot || 0, total = GR.qs.length || GR_QS;
+  var df = grDiffInfo(GR.diff), aw = GR.awGot || 0, total = GR.qs.length || GR_QS;
   var stage = document.getElementById('grStage');
   if(stage){
     stage.innerHTML = '<div class="mg-fin er-fin"><h3>🏗️ Партия собрана!</h3>' +
