@@ -1323,7 +1323,89 @@
   .gr-toast{font-size:clamp(13.5px,4vw,16px); line-height:1.35; min-height:40px}
   .gr-trmode{grid-template-columns:repeat(2,minmax(0,1fr))}
   .gr-trbtn{min-height:58px}
+  .gr-mixbtn{width:100%; margin:2px 0 4px}
+  .gr-cont{display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:2px 0 8px; padding:9px 12px;
+    background:#E8F5E9; border:2.5px solid #2E7D32; border-radius:12px; box-shadow:2px 2px 0 #2E7D32; font-family:inherit;
+    font-size:13.5px; font-weight:900; color:#1B5E20; cursor:pointer; text-align:left; line-height:1.3}
+  .gr-cont small{font-size:12px; font-weight:800; color:#33691E; opacity:.85}
+  .gr-cont:active{transform:translate(2px,2px); box-shadow:0 0 0 #2E7D32}
+  .gr-list-h{font-size:13.5px; font-weight:900; color:#4527A0; margin:4px 0 2px; line-height:1.3}
+  .gr-list-h small{font-weight:700; font-size:11.5px; color:#6A6A6A}
+  .gr-list{display:flex; flex-direction:column; gap:6px; max-height:330px; overflow-y:auto; padding:3px 3px 5px;
+    border:2px dashed #B39DDB; border-radius:12px; background:#FAF8FF}
+  .gr-item{display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; padding:8px 10px;
+    background:#fff; border:2px solid var(--ink); border-radius:11px; box-shadow:1.5px 1.5px 0 var(--ink);
+    font-family:inherit; text-align:left; cursor:pointer; color:#111}
+  .gr-item.on{background:#EDE7F6; border-color:#4527A0; box-shadow:1.5px 1.5px 0 #4527A0}
+  .gr-item:active{transform:translate(1px,1px); box-shadow:0 0 0 var(--ink)}
+  .gr-item-main{display:flex; flex-direction:column; gap:1px; min-width:0}
+  .gr-item-main b{font-size:13.5px; font-weight:900; color:#311B92; line-height:1.25}
+  .gr-item-main small{font-size:14px; font-weight:800; color:#111; line-height:1.25;
+    font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; overflow-wrap:anywhere}
+  .gr-item-meta{flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:2px;
+    font-size:11.5px; font-weight:900; color:#78909C; white-space:nowrap}
+  .gr-item-weak{font-style:normal; color:#C62828; background:#FFEBEE; border-radius:8px; padding:1px 5px}
+  .gr-detail{display:flex; flex-direction:column; gap:8px}
+  .gr-dtop{display:flex; align-items:center; justify-content:space-between; gap:8px}
+  .gr-dlvl{font-size:12.5px; font-weight:900; color:#4527A0; background:#EDE7F6; border-radius:10px; padding:4px 9px; white-space:nowrap}
+  .gr-dcard{background:#fff; border:3px solid var(--ink); border-radius:14px; box-shadow:3px 3px 0 var(--ink); padding:11px 12px; text-align:center}
+  .gr-theory{background:#FFFDE7; border:2.5px solid #F9A825; border-radius:13px; box-shadow:2px 2px 0 #F9A825; padding:10px 12px}
+  .gr-th-h{font-size:13px; font-weight:900; color:#5D4037; margin-bottom:5px}
+  .gr-th-t{font-size:13.5px; font-weight:700; color:#222; line-height:1.45}
+  .gr-th-e{margin-top:7px; padding:7px 9px; background:#FFEBEE; border:2px dashed #E57373; border-radius:10px;
+    font-size:13px; font-weight:700; color:#8E0000; line-height:1.4}
+  .gr-th-weak{margin-top:7px; font-size:12.5px; font-weight:800; color:#C62828}
+  .gr-ex{display:flex; flex-direction:column; gap:7px}
+  .gr-ex-item{background:#fff; border:2.5px solid var(--ink); border-radius:12px; box-shadow:2px 2px 0 var(--ink); padding:8px 10px}
+  .gr-ex-zh{display:flex; align-items:center; gap:8px; font-size:clamp(18px,5vw,22px); font-weight:900; color:#111; line-height:1.35;
+    font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; overflow-wrap:anywhere}
+  .gr-ex-say{width:34px; height:34px; font-size:16px; box-shadow:1.5px 1.5px 0 var(--ink)}
+  .gr-ex-py{margin-top:3px; font-size:13.5px; font-weight:800; color:#6A3DE8; line-height:1.35; overflow-wrap:anywhere}
+  .gr-ex-ru{margin-top:2px; font-size:13px; font-weight:700; color:#555; line-height:1.35}
+  .gr-modes-h{font-size:14px; font-weight:900; color:#4527A0; margin-top:2px}
+  .gr-modes{display:flex; flex-direction:column; gap:7px}
+  .gr-mode{display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; padding:10px 12px;
+    border:2.5px solid var(--ink); border-radius:12px; box-shadow:2px 2px 0 var(--ink); font-family:inherit;
+    cursor:pointer; text-align:left; color:#111}
+  .gr-mode b{font-size:15px; font-weight:900; line-height:1.25}
+  .gr-mode small{font-size:12px; font-weight:800; color:#555; line-height:1.25}
+  .gr-mode:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .gr-mode-build{background:#E8F5E9}
+  .gr-mode-find{background:#FFF8E1}
+  .gr-mode-insert{background:#E3F2FD}
+  .gr-task{font-size:13.5px; font-weight:900; color:#333; line-height:1.3}
+  .gr-fblk{display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:8px 11px;
+    background:#fff; border:2.5px solid var(--ink); border-radius:11px; box-shadow:2px 2px 0 var(--ink);
+    font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-size:clamp(19px,5.5vw,24px); font-weight:900;
+    color:#111; line-height:1.2; cursor:pointer; touch-action:manipulation; overflow-wrap:anywhere}
+  .gr-fblk:active:not(:disabled){transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .gr-fblk:disabled{cursor:default}
+  .gr-fblk.gr-bad{background:#FFCDD2 !important; border-color:#C62828 !important; box-shadow:2px 2px 0 #C62828; animation:pszake .3s}
+  .gr-fblk.gr-ok{background:#C8E6C9 !important; border-color:#2E7D32 !important; box-shadow:2px 2px 0 #2E7D32}
+  .gr-fblk.gr-ok.gr-mk{background:#A5D6A7 !important}
+  .gr-tok{display:inline-flex; align-items:center; min-height:48px; padding:2px 1px; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif;
+    font-size:clamp(19px,5.5vw,24px); font-weight:900; color:#111; line-height:1.2}
+  .gr-inslot{display:inline-flex; align-items:center; justify-content:center; min-height:48px; min-width:72px; padding:7px 12px;
+    border-radius:11px; font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-size:clamp(19px,5.5vw,24px); font-weight:900; line-height:1.2}
+  .gr-inslot.gr-empty{border:2.5px dashed #7C4DFF; background:#F3EEFF; color:#7C4DFF; letter-spacing:1px}
+  .gr-inslot.gr-ok{background:#C8E6C9; border:2.5px solid #2E7D32; box-shadow:2px 2px 0 #2E7D32; color:#111}
+  .gr-inslot.gr-ok.gr-mk{background:#A5D6A7}
+  .gr-opts{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+  .gr-opt{min-height:50px; padding:9px 8px; background:#fff; border:2.5px solid var(--ink); border-radius:12px;
+    box-shadow:2px 2px 0 var(--ink); font-family:'Microsoft YaHei','Malgun Gothic',sans-serif; font-size:clamp(19px,5.5vw,23px);
+    font-weight:900; color:#111; cursor:pointer; line-height:1.2; overflow-wrap:anywhere}
+  .gr-opt:active:not(:disabled){transform:translate(2px,2px); box-shadow:0 0 0 var(--ink)}
+  .gr-opt:disabled{cursor:default}
+  .gr-opt.gr-bad{background:#FFCDD2 !important; border-color:#C62828 !important; box-shadow:2px 2px 0 #C62828;
+    color:#8E0000; text-decoration:line-through; animation:pszake .3s}
+  .gr-result-ok{display:none}
+  .gr-res-tip{font-size:12.5px; font-weight:700; color:#4E342E; background:#FFF8E1; border:2px dashed #FFB300; border-radius:9px;
+    padding:6px 8px; line-height:1.4}
   @media (max-width:400px){
+    .gr-fblk{padding:7px 9px; min-height:44px; box-shadow:1.5px 1.5px 0 var(--ink)}
+    .gr-tok,.gr-inslot{min-height:44px}
+    .gr-opt{min-height:46px; padding:8px 6px}
+    .gr-list{max-height:280px}
     .tr-endbtn{font-size:13px; padding:7px 12px}
     .gr-title{font-size:14.5px}
     .gr-field{gap:6px; padding:9px 9px}
@@ -3507,6 +3589,7 @@ window.HSKAPI={D:D, show:show, speak:speak, esc:esc, shuffle:shuffle, save:save,
 </script>
 <script src="hsk.js"></script>
 <script src="grammar.js"></script>
+<script src="grammar_theory.js"></script>
 <script src="hsk3.js"></script>
 <script src="games.js"></script>
 </body>

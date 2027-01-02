@@ -5662,14 +5662,43 @@ function startGram(){
   if(!body) return;
   var st0 = loadState(), rec = (st0.rec && st0.rec.gram) || 0;
   GR = {stage:'intro', diff:grDiff(st0.grDiff), hideTr:!!st0.grHide, rec:rec, qs:[], qi:0, q:null,
-        lock:true, timer:0, score:0, ok:0, bad:0, moves:0, awGot:0, saved:false, over:false, dragId:null};
-  window.__grJ = GR; window.__grFn = {prep:grPrep, pick:grPickQuestions, diff:grDiff, info:grDiffInfo};  // отладочный доступ (проверка механики)
+        lock:true, timer:0, score:0, ok:0, bad:0, moves:0, awGot:0, saved:false, over:false, dragId:null,
+        mode:'build', structId:(st0.grStruct || null), mix:true};
+  window.__grJ = GR;
+  window.__grFn = {prep:grPrep, pick:grPickQuestions, diff:grDiff, info:grDiffInfo,
+    structs:grStructList, sents:grStructSents, questions:grStructQuestions,
+    startMode:grStartMode, openStruct:grOpenStruct, findPairs:grFindPairs, insTargets:grInsertTargets};
   body.innerHTML =
     '<div class="mg-head"><button class="icon-btn" data-go="scr-games">←</button>' +
     '<div class="mg-title gr-title">🏗️ Строитель грамматических структур</div>' +
     '<div class="mg-stat" id="grStat"></div></div>' +
     '<div id="grStage"></div>';
   grIntroPaint();
+}
+function grStructList(diff){
+  var d = window.INWORDS_GRAMMAR || {}, arr = d.structures || [], lv = grLv(diff), out = [], i;
+  for(i = 0; i < arr.length; i++) if(arr[i] && arr[i].id && (+arr[i].lv) === lv) out.push(arr[i]);
+  return out;
+}
+function grStructById(id){
+  var d = window.INWORDS_GRAMMAR || {}, arr = d.structures || [], i;
+  for(i = 0; i < arr.length; i++) if(arr[i] && arr[i].id === id) return arr[i];
+  return null;
+}
+function grStructSents(id){
+  var all = grAll(), out = [], i;
+  for(i = 0; i < all.length; i++) if(all[i].id === id) out.push(all[i]);
+  return out;
+}
+function grModeName(m){
+  if(m === 'find') return '🔍 Найти ошибку';
+  if(m === 'insert') return '✏️ Вставь слово';
+  return '🧱 Собрать предложение';
+}
+function grInfoLv(lv){
+  lv = +lv;
+  if(!(lv >= 1 && lv <= 6)) lv = 1;
+  return GR_DIFFS[lv - 1] || GR_DIFFS[0];
 }
 function grSaveRun(){
   if(!GR || GR.saved || !(GR.ok > 0)) return null;
@@ -5700,44 +5729,257 @@ function grIntroPaint(){
   var st = document.getElementById('grStage');
   if(!st) return;
   var stt = loadState(), cur = grDiff(GR.diff), h = '', i;
+  var list = grStructList(cur), cont = grStructById(GR.structId);
   h += '<div class="er-intro gr-intro"><div class="er-big">🏗️</div>' +
-    '<h3>Собери предложение по грамматической структуре</h3>' +
-    '<p>Сверху — грамматическая структура: название, формула и значение. Под формулой — русский перевод предложения, которое нужно собрать. ' +
-    'В поле сборки — пустые места для блоков (запятые и точки уже стоят на своих местах). Внизу — перемешанные кубики со словами: ' +
-    'перетащи кубик в нужное место или просто нажми на него — он встанет в первое свободное место. Нажми на кубик в поле, чтобы вернуть его обратно. ' +
-    'Когда всё расставлено, нажми «Проверить»: каждая ошибка или открытая подсказка отнимает 2 очка (максимум 10 за предложение). ' +
-    'В партии ' + GR_QS + ' предложений, за каждые ' + GR_AWARD_STEP + ' собранных — награда 🎁. ' +
-    'Выбери уровень HSK 1–6: структуры и примеры подобраны по уровням. На HSK 5–6 в наборе есть 1–2 лишних кубика!</p>' +
+    '<h3>Грамматические структуры HSK 1–6</h3>' +
+    '<p>Выбери уровень HSK, затем конкретную структуру: откроется карточка с теорией, формулой, типичными ошибками и примерами. ' +
+    'Тренировать структуру можно тремя способами: собрать предложение из кубиков, найти ошибку в порядке слов или вставить пропущенное слово. ' +
+    'Или запусти смешанную партию из ' + GR_QS + ' предложений уровня. За каждые ' + GR_AWARD_STEP + ' верных задания — награда 🎁.</p>' +
+    (cont ? '<button class="gr-cont" data-gr-cont="' + esc(cont.id) + '" type="button">▶ Продолжить: <b>' + esc(cont.g) + '</b><small>' + esc(cont.f) + '</small></button>' : '') +
     '<div class="er-diffs-h">Выбери сложность (уровень HSK):</div><div class="er-diffs">';
   for(i = 0; i < GR_DIFFS.length; i++){
-    var d = GR_DIFFS[i], cnt = 0;
-    try{ cnt = grPool(d.key).length; }catch(e){}
+    var d = GR_DIFFS[i], cnt = 0, sc = 0;
+    try{ cnt = grPool(d.key).length; sc = grStructList(d.key).length; }catch(e){}
     h += '<button class="er-diff' + (d.key === cur ? ' on' : '') + '" data-gr-diff="' + d.key + '">' +
-      '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + cnt + ' предл.</small></button>';
+      '<b>' + d.ico + ' ' + d.name + '</b><small>' + d.sub + ' · ' + sc + ' стр. · ' + cnt + ' предл.</small></button>';
   }
   h += '</div>' +
+    '<button class="btn know er-start gr-mixbtn" data-gr="start" type="button">🎲 Смешанная партия ' + grDiffInfo(cur).name + ' · ' + GR_QS + ' предложений</button>' +
     '<div class="er-diffs-h">Перевод предложения под формулой:</div>' +
     '<div class="er-shows gr-trmode">' +
       '<button class="er-chk gr-trbtn' + (!GR.hideTr ? ' on' : '') + '" data-gr-tr="show"><span class="er-chk-top"><i class="er-chk-box">✓</i></span><small>Показывать сразу</small></button>' +
       '<button class="er-chk gr-trbtn' + (GR.hideTr ? ' on' : '') + '" data-gr-tr="hide"><span class="er-chk-top"><i class="er-chk-box">✓</i></span><small>Спрятать за подсказку (+1 ошибка)</small></button>' +
     '</div>' +
     '<p class="er-recz">🏆 Лучший результат: <b>' + (GR.rec ? GR.rec + ' очков' : 'пока нет') + '</b> · 🎁 наград: <b>' + awards(stt, 'gram') + '</b></p>' +
-    '<button class="btn know er-start" data-gr="start">▶ Начать</button></div>';
+    '<div class="gr-list-h">Структуры ' + grDiffInfo(cur).name + ' <small>(' + list.length + ' шт. — нажми, чтобы открыть теорию)</small></div>' +
+    '<div class="gr-list" id="grList">';
+  for(i = 0; i < list.length; i++){
+    var s = list[i], ss = grStructSents(s.id), wn = grWeakWeight(stt, s.id);
+    h += '<button class="gr-item' + (GR.structId === s.id ? ' on' : '') + '" data-gr-struct="' + esc(s.id) + '" type="button">' +
+      '<span class="gr-item-main"><b>' + esc(s.g) + '</b><small>' + esc(s.f) + '</small></span>' +
+      '<span class="gr-item-meta">' + ss.length + ' предл.' + (wn ? '<i class="gr-item-weak">⚠ ' + wn + '</i>' : '') + ' ›</span></button>';
+  }
+  h += '</div></div>';
   st.innerHTML = h;
   grPaintStat();
   try{ window.scrollTo(0, 0); }catch(e){}
 }
-function grStart(){
+function grOpenStruct(id){
   if(!GR) return;
-  GR.stage = 'play'; GR.qi = 0; GR.score = 0; GR.ok = 0; GR.bad = 0; GR.moves = 0; GR.awGot = 0; GR.saved = false; GR.over = false;
-  GR.qs = grPickQuestions(GR.diff);
+  var s = grStructById(id);
+  if(!s) return;
+  GR.structId = id;
+  var st = loadState(); st.grStruct = id; saveState(st);
+  grDetailPaint();
+  try{ window.scrollTo(0, 0); }catch(e){}
+}
+function grDetailPaint(){
+  if(!GR) return;
+  var st = document.getElementById('grStage');
+  if(!st) return;
+  var s = grStructById(GR.structId);
+  if(!s){ grIntroPaint(); return; }
+  GR.stage = 'detail';
+  var df = grInfoLv(s.lv), ss = grStructSents(s.id), stt = loadState(), weak = grWeakWeight(stt, s.id);
+  var insN = 0, i;
+  for(i = 0; i < ss.length; i++) insN += grInsertTargets(ss[i]).length;
+  var h = '<div class="gr-detail">';
+  h += '<div class="gr-dtop"><button class="tr-endbtn" data-gr="intro" type="button">← К структурам</button>' +
+       '<span class="gr-dlvl">' + df.ico + ' HSK ' + s.lv + '</span></div>';
+  h += '<div class="gr-dcard"><div class="gr-st-name">' + esc(s.g) + '</div>' +
+       '<div class="gr-st-form">' + esc(s.f) + '</div><div class="gr-st-mean">' + esc(s.m) + '</div></div>';
+  h += '<div class="gr-theory"><div class="gr-th-h">📖 Теория</div>' +
+       '<div class="gr-th-t">' + esc(s.t || 'Теория для этой структуры скоро появится.') + '</div>' +
+       (s.e ? '<div class="gr-th-e"><b>⚠ Частая ошибка:</b> ' + esc(s.e) + '</div>' : '') +
+       (weak ? '<div class="gr-th-weak">🧠 Ошибок по структуре: <b>' + weak + '</b></div>' : '') + '</div>';
+  h += '<div class="gr-ex"><div class="gr-th-h">💬 Примеры (' + ss.length + ')</div>';
+  for(i = 0; i < ss.length; i++){
+    var x = ss[i];
+    h += '<div class="gr-ex-item"><div class="gr-ex-zh"><button class="gr-say gr-ex-say" data-gr="sayex" data-idx="' + x.idx + '" type="button" aria-label="Прослушать" title="Прослушать">🔊</button>' +
+         '<span>' + esc(x.b.join('')) + '</span></div>' +
+         '<div class="gr-ex-py">' + esc(x.p) + '</div>' +
+         '<div class="gr-ex-ru">' + esc(x.r) + '</div></div>';
+  }
+  h += '</div>';
+  h += '<div class="gr-modes-h">Выбери тренировку:</div><div class="gr-modes">' +
+       '<button class="gr-mode gr-mode-build" data-gr-mode="build" type="button"><b>🧱 Собрать предложение</b><small>кубики со словами · ' + ss.length + ' зад.</small></button>' +
+       '<button class="gr-mode gr-mode-find" data-gr-mode="find" type="button"><b>🔍 Найти ошибку</b><small>слово не на своём месте · ' + ss.length + ' зад.</small></button>' +
+       '<button class="gr-mode gr-mode-insert" data-gr-mode="insert" type="button"><b>✏️ Вставь слово</b><small>выбери пропущенное из 4 · ' + insN + ' зад.</small></button>' +
+       '</div>';
+  h += '<div class="tr-finrow"><button class="tr-endbtn" data-gr="intro" type="button">← К структурам HSK ' + s.lv + '</button></div></div>';
+  st.innerHTML = h;
+  grPaintStat();
+}
+function grRunReset(){
+  GR.stage = 'play'; GR.qi = 0; GR.score = 0; GR.ok = 0; GR.bad = 0; GR.moves = 0; GR.awGot = 0;
+  GR.saved = false; GR.over = false; GR.lock = false;
   var stR = loadState(); GR.rec = (stR.rec && stR.rec.gram) || 0;
   if(GR.timer){ clearTimeout(GR.timer); GR.timer = 0; }
+}
+function grStartMode(mode){
+  if(!GR || !GR.structId) return;
+  var s = grStructById(GR.structId);
+  if(!s) return;
+  GR.mode = (mode === 'find' || mode === 'insert') ? mode : 'build';
+  GR.mix = false;
+  GR.qs = grStructQuestions(s.id, GR.mode);
+  var stt = loadState(); stt.grMode = GR.mode; stt.grStruct = s.id; saveState(stt);
+  grRunReset();
   if(!GR.qs.length){ grFinish(); return; }
   grNext();
   try{ window.scrollTo(0, 0); }catch(e){}
 }
-function grPrep(q){
+function grStart(){
+  if(!GR) return;
+  GR.mode = 'build'; GR.mix = true; GR.structId = null;
+  GR.qs = grPickQuestions(GR.diff);
+  grRunReset();
+  if(!GR.qs.length){ grFinish(); return; }
+  grNext();
+  try{ window.scrollTo(0, 0); }catch(e){}
+}
+function grAgain(){
+  if(!GR) return;
+  if(GR.mix) grStart(); else grStartMode(GR.mode);
+}
+function grCloneSent(x, mode){
+  return {idx:x.idx, id:x.id, lv:x.lv, st:x.st, b:x.b, p:x.p, r:x.r, mode:mode};
+}
+function grStructQuestions(id, mode){
+  var ss = grStructSents(id), out = [], i, k, q;
+  for(i = 0; i < ss.length; i++){
+    if(mode === 'insert'){
+      var tg = grInsertTargets(ss[i]);
+      for(k = 0; k < tg.length; k++){ q = grCloneSent(ss[i], 'insert'); q._ri = tg[k]; out.push(q); }
+    }else if(mode === 'find'){
+      out.push(grCloneSent(ss[i], 'find'));
+    }else{
+      out.push(grCloneSent(ss[i], 'build'));
+    }
+  }
+  return shuffle(out);
+}
+function grInsertTargets(x){
+  var b = x.b || [], mk = (x.st && x.st.mk) || [], i, k, out = [], first = -1, bestLen = -1, content = [];
+  for(i = 0; i < b.length; i++){ if(b[i].length === 1 && GR_PUNCT.indexOf(b[i]) >= 0) continue; content.push(i); }
+  for(i = 0; i < content.length && first < 0; i++){
+    var bi = content[i], t = b[bi];
+    for(k = 0; k < mk.length; k++) if(mk[k] && t.indexOf(mk[k]) >= 0){ first = bi; break; }
+  }
+  if(first < 0){
+    for(i = 0; i < content.length; i++){ var idx = content[i]; if(b[idx].length > bestLen){ bestLen = b[idx].length; first = idx; } }
+  }
+  if(first < 0) return out;
+  out.push(first);
+  for(i = 0; i < content.length; i++){
+    var id2 = content[i];
+    if(id2 === first || b[id2] === b[first]) continue;
+    out.push(id2); break;
+  }
+  return out;
+}
+function grInsertOptions(q){
+  var ans = q.answer, opts = [ans], seen = {}, i, j, w;
+  seen[ans] = 1;
+  var cand = shuffle(GR_DISTRACT.slice());
+  var all = grAll();
+  for(i = 0; i < all.length && i < 80; i++){
+    if(all[i].lv !== q.lv) continue;
+    var bb = all[i].b;
+    for(j = 0; j < bb.length; j++){ w = bb[j]; if(w && w.length > 1 && !seen[w]) cand.push(w); }
+  }
+  var same = [], other = [];
+  for(i = 0; i < cand.length; i++){
+    w = cand[i];
+    if(!w || seen[w]) continue;
+    if(w.length === 1 && GR_PUNCT.indexOf(w) >= 0) continue;
+    if(w.length === ans.length) same.push(w); else other.push(w);
+  }
+  same = shuffle(same); other = shuffle(other);
+  var merged = same.concat(other);
+  for(i = 0; i < merged.length && opts.length < 4; i++){
+    w = merged[i];
+    if(seen[w]) continue;
+    seen[w] = 1; opts.push(w);
+  }
+  return shuffle(opts);
+}
+var GR_FIND_FIX = {
+  '虽然天气很冷，但是我们还是去跑步了。': [['跑步','了']],
+  '要是明天下雨，我们就不去了。': [['去','了']],
+  '从明天起，我要每天跑步。': [['每天','跑步'],['从','明天']],
+  '这个计划我觉得不太现实。': [['太','现实']],
+  '我马上就来。': [['就','来']],
+  '他看起来三十岁上下。': [['看起来','三十岁'],['三十岁','上下']],
+  '穿红衣服的是我妹妹。': [['我','妹妹'],['是','我']],
+  '她激动得说不出话来。': [['她','激动'],['激动','得']],
+  '我受不了这么吵的声音。': [['这么','吵'],['吵','的']],
+  '这次活动由三个部分组成。': [['三个','部分'],['由','三个']],
+  '他买了很多吃的。': [['买','了'],['他','买']],
+  '孩子一会儿哭，一会儿笑。': [['孩子','哭']],
+  '他天天早上跑步。': [['早上','跑步']]
+};
+function grFindIsP(t){ return t.length === 1 && GR_PUNCT.indexOf(t) >= 0; }
+function grFindLooksQ(x){
+  if(/^(这|那|哪|每|各|第)/.test(x) && x.length <= 4) return true;
+  return /^[0-9一二两三四五六七八九十百千万几半]+(个|本|杯|只|位|条|张|件|次|遍|场|顿|番|年|天|月|日|岁|块|元|毛|点|些|样|起|班|步|句|篇|封|辆|台|部|双|对|群|批|套|座|间|层|门|项|份|首|支|根|棵|朵|把|碗|盘|瓶|盒|包|袋|斤|米|度|倍|成|页|周|晚|刻|分|秒|下|声|回|趟|阵|片|段|章|节|课|题|字|词|人|家|国)$/.test(x);
+}
+function grFindLooksTime(x){
+  return /^(每天|天天|明天|今天|昨天|今年|明年|去年|早上|晚上|上午|下午|中午|现在|以后|以前|周末|小时|一会儿|最近|平时|经常|有时|偶尔|明天早上|八点)/.test(x);
+}
+var GR_FIND_FUNC = {'不':1,'没':1,'太':1,'很':1,'都':1,'也':1,'就':1,'才':1,'还':1,'又':1,'再':1,'马上':1,'已经':1,'终于':1,'竟然':1,'居然':1,'却':1,'反而':1,'索性':1,'干脆':1,'一直':1,'看起来':1};
+function grFindSafe(b, i, j){
+  if(i < 0 || j < 0 || i >= b.length || j >= b.length || b[i] === b[j]) return false;
+  var x = b[i], y = b[j], t = b.slice();
+  t[i] = y; t[j] = x;
+  if(t.join('') === b.join('')) return false;
+  if(x === '了' || x.slice(-1) === '了') return false;
+  if(y === '的') return false;
+  if(y === '了'){
+    if(/(来|去|起来|出来|下来|过来|过去|下去)$/.test(x)) return false;
+    if(/^(太|很|非常|不|没|多么?)/.test(x)) return false;
+  }
+  if(grFindLooksQ(x) || grFindLooksTime(y) || grFindLooksTime(x)) return false;
+  if(GR_FIND_FUNC[x] && GR_FIND_FUNC[y]) return false;
+  if(/^(不|没|别)$/.test(x) && y.length === 1 && b[j + 1] === '了') return false;
+  return true;
+}
+function grFindResolve(b, pair){
+  var wi = [], k, a, c, i, j;
+  for(k = 0; k < b.length; k++) if(!grFindIsP(b[k])) wi.push(k);
+  for(k = 0; k < wi.length - 1; k++){
+    i = wi[k]; j = wi[k + 1];
+    if(b[i] === pair[0] && b[j] === pair[1]) return [i, j];
+  }
+  for(a = 0; a < wi.length; a++) for(c = a + 1; c < wi.length; c++){
+    if(b[wi[a]] === pair[0] && b[wi[c]] === pair[1]) return [wi[a], wi[c]];
+  }
+  return null;
+}
+function grFindPairs(x){
+  var b = x.b, key = b.join(''), out = [], wi = [], i, j, k, pair, r;
+  if(GR_FIND_FIX[key]){
+    for(k = 0; k < GR_FIND_FIX[key].length; k++){
+      r = grFindResolve(b, GR_FIND_FIX[key][k]);
+      if(r) out.push(r);
+    }
+    return out;
+  }
+  for(k = 0; k < b.length; k++) if(!grFindIsP(b[k])) wi.push(k);
+  for(k = wi.length - 2; k >= 0; k--){
+    i = wi[k]; j = wi[k + 1];
+    if(grFindSafe(b, i, j)) out.push([i, j]);
+  }
+  return out;
+}
+function grPrep(q0){
+  var q = {idx:q0.idx, id:q0.id, lv:q0.lv, st:q0.st, b:q0.b, p:q0.p, r:q0.r, mode:q0.mode || GR.mode || 'build'};
+  q.wrong = {}; q.wrongAny = false; q.hintUsed = false; q.errQ = 0; q.solved = false; q.pts = 0;
+  if(q.mode === 'find') return grPrepFind(q);
+  if(q.mode === 'insert') return grPrepInsert(q, q0);
+  return grPrepBuild(q);
+}
+function grPrepBuild(q){
   var i, blocks = [], seq = [], answer = [], slotN = 0;
   for(i = 0; i < q.b.length; i++){
     var b = q.b[i];
@@ -5751,7 +5993,7 @@ function grPrep(q){
   }
   var bank = [];
   for(i = 0; i < blocks.length; i++) bank.push({t:blocks[i], extra:false});
-  if(grLv(GR.diff) >= 5){
+  if(grLv(q.lv) >= 5){
     var need = 1 + (Math.random() < 0.5 ? 1 : 0), pool = shuffle(GR_DISTRACT), used = {};
     for(i = 0; i < blocks.length; i++) used[blocks[i]] = 1;
     for(i = 0; i < pool.length && need > 0; i++){
@@ -5767,6 +6009,24 @@ function grPrep(q){
   q.placed = [];
   for(i = 0; i < slotN; i++) q.placed.push(-1);
   q.wrong = {}; q.wrongAny = false; q.hintUsed = false; q.errQ = 0; q.solved = false; q.pts = 0;
+  return q;
+}
+function grPrepFind(q){
+  var ps = grFindPairs(q);
+  if(!ps.length) ps = [[0, 1]];
+  var p = ps[Math.floor(Math.random() * ps.length)] || ps[0];
+  q.fi = p[0]; q.fj = p[1];
+  q.view = q.b.slice();
+  var tmp = q.view[q.fi]; q.view[q.fi] = q.view[q.fj]; q.view[q.fj] = tmp;
+  q.wrongBlocks = {};
+  return q;
+}
+function grPrepInsert(q, q0){
+  q.removed = q0._ri;
+  if(!(q.removed >= 0 && q.removed < q.b.length)) q.removed = 0;
+  q.answer = q.b[q.removed];
+  q.options = grInsertOptions(q);
+  q.picked = -1; q.wrongOpts = {};
   return q;
 }
 function grNext(){
@@ -5788,70 +6048,125 @@ function grBlockCls(q, txt){
 }
 function grToastText(q){
   if(!GR) return '';
+  var mode = q.mode || 'build';
+  if(mode === 'find'){
+    if(q.solved) return '🎉 Ошибка найдена! Два слова стояли не на своих местах. Нажми «' + ((GR.qi + 1 >= GR.qs.length) ? 'Итоги партии' : 'Дальше') + '», чтобы продолжить.';
+    if(q.wrongAny) return '✗ Это слово стоит на своём месте (+1 ошибка). Попробуй другое.';
+    return 'Два соседних слова перепутаны. Нажми на то слово, которое стоит не на своём месте.';
+  }
+  if(mode === 'insert'){
+    if(q.solved) return '🎉 Слово вставлено! Нажми «' + ((GR.qi + 1 >= GR.qs.length) ? 'Итоги партии' : 'Дальше') + '», чтобы продолжить.';
+    if(q.wrongAny) return '✗ Не подходит: это слово не из этого предложения (+1 ошибка). Попробуй другой вариант.';
+    return 'Выбери пропущенное слово из четырёх вариантов.';
+  }
   if(q.solved) return '🎉 Предложение собрано! Нажми «' + ((GR.qi + 1 >= GR.qs.length) ? 'Итоги партии' : 'Дальше') + '», чтобы продолжить.';
   if(q.wrongAny) return '✗ Пока не так: красные блоки стоят не на своих местах (+1 ошибка). Нажми на красный блок, чтобы вернуть его, и попробуй снова.';
   if(q.hintUsed) return '🔑 Перевод открыт (+1 ошибка). Собери предложение по структуре!';
   return 'Перетащи кубики в пустые места или нажимай на них по порядку. Знаки препинания уже стоят на местах.';
 }
+function grResultHtml(q, qn){
+  var h = '<div class="gr-result" id="grResult">' +
+    '<div class="gr-res-line"><button class="gr-say" data-gr="say" aria-label="Прослушать" title="Прослушать">🔊</button>' +
+    '<span class="gr-res-py">' + esc(q.p) + '</span></div>' +
+    '<div class="gr-res-pts">✓ Верно! +' + q.pts + ' очков' + (q.errQ ? ' (ошибок: ' + q.errQ + ')' : ' — без ошибок!') + '</div>';
+  if((q.mode === 'find' || q.mode === 'insert') && q.st.e) h += '<div class="gr-res-tip"><b>⚠ Частая ошибка:</b> ' + esc(q.st.e) + '</div>';
+  h += '<button class="btn know er-start" data-gr="next" type="button">' + (qn >= GR.qs.length ? '🏁 Итоги партии' : 'Дальше →') + '</button></div>';
+  return h;
+}
 function grPaint(){
   if(!GR || !GR.q) return;
   var q = GR.q, stage = document.getElementById('grStage');
   if(!stage) return;
-  var df = grDiffInfo(GR.diff), i, h = '', qn = GR.qi + 1, placedN = 0;
+  var mode = q.mode || 'build';
+  var df = grInfoLv(q.lv || grLv(GR.diff)), i, h = '', qn = GR.qi + 1, placedN = 0;
   h += '<div class="gr-board">' +
-    '<div class="er-top gr-top"><div class="er-lvl"><span>Предложение <b>' + qn + '</b>/' + GR.qs.length + ' · ' + df.ico + ' ' + df.name + '</span>' +
+    '<div class="er-top gr-top"><div class="er-lvl"><span>' + (GR.mix ? 'Партия' : grModeName(mode)) + ' <b>' + qn + '</b>/' + GR.qs.length + ' · ' + df.ico + ' ' + df.name + '</span>' +
       '<span>⭐ <b>' + GR.score + '</b> очков · ✗ <b>' + GR.bad + '</b></span></div></div>';
-  // карточка структуры + перевод
   h += '<div class="gr-struct"><div class="gr-st-name">' + esc(q.st.g) + '</div>' +
     '<div class="gr-st-form">' + esc(q.st.f) + '</div>' +
     '<div class="gr-st-mean">' + esc(q.st.m) + '</div>';
-  if(!GR.hideTr || q.hintUsed || q.solved){
+  var showTr = (mode === 'insert') || !GR.hideTr || q.hintUsed || q.solved;
+  if(showTr){
     h += '<div class="gr-tr" id="grTr"><span class="gr-tr-lbl">Перевод:</span> ' + esc(q.r) + '</div>';
   }else{
     h += '<button class="gr-hint" data-gr="hint" type="button">🔑 Показать перевод <small>(+1 ошибка)</small></button>';
   }
   h += '</div>';
-  // поле сборки
-  h += '<div class="gr-field' + (q.solved ? ' gr-solved' : '') + '" id="grField">';
-  for(i = 0; i < q.seq.length; i++){
-    var it = q.seq[i];
-    if(it.punct !== undefined){
-      h += '<span class="gr-punct">' + esc(it.punct) + '</span>';
-    }else{
-      var sid = it.slot, bid = q.placed[sid], blk = bid >= 0 ? q.bank[bid] : null, cls = 'gr-slot';
-      if(blk){
-        cls += ' gr-filled' + (q.solved ? grBlockCls(q, blk.t) : '');
-        if(q.solved) cls += ' gr-ok';
-        else if(q.wrong[sid]) cls += ' gr-bad';
-      }else if(!q.solved){
-        cls += ' gr-empty';
+  if(mode === 'find'){
+    h += '<div class="gr-task">🔍 Найди слово, которое стоит не на своём месте</div>';
+    h += '<div class="gr-field gr-find' + (q.solved ? ' gr-solved' : '') + '" id="grField">';
+    for(i = 0; i < q.b.length; i++){
+      var tok = q.b[i];
+      if(tok.length === 1 && GR_PUNCT.indexOf(tok) >= 0){ h += '<span class="gr-punct">' + esc(tok) + '</span>'; continue; }
+      var shown = q.solved ? tok : q.view[i];
+      var cls2 = 'gr-fblk';
+      if(q.solved){ cls2 += ' gr-ok' + ((i === q.fi || i === q.fj) ? ' gr-mk' : ''); }
+      else if(q.wrongBlocks[i]) cls2 += ' gr-bad';
+      h += '<button class="' + cls2 + '" data-gr-fblk="' + i + '" type="button"' + (q.solved || GR.lock ? ' disabled' : '') + '>' + esc(shown) + '</button>';
+    }
+    h += '</div>';
+    if(q.solved) h += grResultHtml(q, qn);
+    else h += '<div class="gr-result gr-result-ok" id="grResult" style="display:none"></div>';
+  }else if(mode === 'insert'){
+    h += '<div class="gr-task">✏️ Какое слово пропущено?</div>';
+    h += '<div class="gr-field gr-ins' + (q.solved ? ' gr-solved' : '') + '" id="grField">';
+    for(i = 0; i < q.b.length; i++){
+      var tk = q.b[i];
+      if(tk.length === 1 && GR_PUNCT.indexOf(tk) >= 0){ h += '<span class="gr-punct">' + esc(tk) + '</span>'; continue; }
+      if(i === q.removed){
+        if(q.solved) h += '<span class="gr-inslot gr-ok gr-mk">' + esc(q.answer) + '</span>';
+        else h += '<span class="gr-inslot gr-empty">___</span>';
+      }else{
+        h += '<span class="gr-tok">' + esc(tk) + '</span>';
       }
-      h += '<button class="' + cls + '" data-gr-slot="' + sid + '" type="button"' + (q.solved || GR.lock ? ' disabled' : '') + '>' + (blk ? esc(blk.t) : '') + '</button>';
     }
-  }
-  h += '</div>';
-  if(q.solved){
-    h += '<div class="gr-result" id="grResult">' +
-      '<div class="gr-res-line"><button class="gr-say" data-gr="say" aria-label="Прослушать" title="Прослушать">🔊</button>' +
-      '<span class="gr-res-py">' + esc(q.p) + '</span></div>' +
-      '<div class="gr-res-pts">✓ Верно! +' + q.pts + ' очков' + (q.errQ ? ' (ошибок: ' + q.errQ + ')' : ' — без ошибок!') + '</div>' +
-      '<button class="btn know er-start" data-gr="next">' + (qn >= GR.qs.length ? '🏁 Итоги партии' : 'Дальше →') + '</button>' +
-    '</div>';
+    h += '</div>';
+    if(q.solved) h += grResultHtml(q, qn);
+    else{
+      h += '<div class="gr-opts" id="grOpts">';
+      for(i = 0; i < q.options.length; i++){
+        var ocls = 'gr-opt' + (q.wrongOpts[i] ? ' gr-bad' : '');
+        h += '<button class="' + ocls + '" data-gr-opt="' + i + '" type="button"' + (GR.lock ? ' disabled' : '') + '>' + esc(q.options[i]) + '</button>';
+      }
+      h += '</div>';
+    }
   }else{
-    for(i = 0; i < q.placed.length; i++) if(q.placed[i] >= 0) placedN++;
-    h += '<div class="gr-controls">' +
-      '<button class="gr-btn gr-clear" data-gr="clear" type="button"' + (placedN ? '' : ' disabled') + '>↩ Очистить</button>' +
-      '<button class="gr-btn gr-check" data-gr="check" type="button"' + (placedN === q.slotN ? '' : ' disabled') + '>✓ Проверить</button>' +
-    '</div>';
-    var used = grPlacedSet(q), shown = 0;
-    h += '<div class="gr-bank-box"><div class="gr-bank-h">Кубики со словами <small>(перетащи в поле или нажми)</small></div><div class="gr-bank" id="grBank">';
-    for(i = 0; i < q.bank.length; i++){
-      if(used[i]) continue;
-      shown++;
-      h += '<button class="gr-block" data-gr-block="' + i + '" draggable="true" type="button">' + esc(q.bank[i].t) + '</button>';
+    h += '<div class="gr-field' + (q.solved ? ' gr-solved' : '') + '" id="grField">';
+    for(i = 0; i < q.seq.length; i++){
+      var it = q.seq[i];
+      if(it.punct !== undefined){
+        h += '<span class="gr-punct">' + esc(it.punct) + '</span>';
+      }else{
+        var sid = it.slot, bid = q.placed[sid], blk = bid >= 0 ? q.bank[bid] : null, cls = 'gr-slot';
+        if(blk){
+          cls += ' gr-filled' + (q.solved ? grBlockCls(q, blk.t) : '');
+          if(q.solved) cls += ' gr-ok';
+          else if(q.wrong[sid]) cls += ' gr-bad';
+        }else if(!q.solved){
+          cls += ' gr-empty';
+        }
+        h += '<button class="' + cls + '" data-gr-slot="' + sid + '" type="button"' + (q.solved || GR.lock ? ' disabled' : '') + '>' + (blk ? esc(blk.t) : '') + '</button>';
+      }
     }
-    if(!shown) h += '<div class="gr-bank-empty">Все кубики в поле!</div>';
-    h += '</div></div>';
+    h += '</div>';
+    if(q.solved){
+      h += grResultHtml(q, qn);
+    }else{
+      for(i = 0; i < q.placed.length; i++) if(q.placed[i] >= 0) placedN++;
+      h += '<div class="gr-controls">' +
+        '<button class="gr-btn gr-clear" data-gr="clear" type="button"' + (placedN ? '' : ' disabled') + '>↩ Очистить</button>' +
+        '<button class="gr-btn gr-check" data-gr="check" type="button"' + (placedN === q.slotN ? '' : ' disabled') + '>✓ Проверить</button>' +
+      '</div>';
+      var used = grPlacedSet(q), shownN = 0;
+      h += '<div class="gr-bank-box"><div class="gr-bank-h">Кубики со словами <small>(перетащи в поле или нажми)</small></div><div class="gr-bank" id="grBank">';
+      for(i = 0; i < q.bank.length; i++){
+        if(used[i]) continue;
+        shownN++;
+        h += '<button class="gr-block" data-gr-block="' + i + '" draggable="true" type="button">' + esc(q.bank[i].t) + '</button>';
+      }
+      if(!shownN) h += '<div class="gr-bank-empty">Все кубики в поле!</div>';
+      h += '</div></div>';
+    }
   }
   h += '<div class="er-toast gr-toast' + (q.solved ? ' ok' : (q.wrongAny ? ' bad' : '')) + '" id="grToast">' + grToastText(q) + '</div>' +
     '<div class="tr-finrow"><button class="tr-endbtn" data-gr="finish" type="button">🏁 Завершить партию</button></div>' +
@@ -5860,7 +6175,7 @@ function grPaint(){
   grPaintStat();
 }
 function grSelectBlock(bid){
-  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved || (GR.q.mode || 'build') !== 'build') return;
   var q = GR.q, i, slot = -1;
   if(bid < 0 || bid >= q.bank.length || grPlacedSet(q)[bid]) return;
   for(i = 0; i < q.placed.length; i++) if(q.placed[i] < 0){ slot = i; break; }
@@ -5868,7 +6183,7 @@ function grSelectBlock(bid){
   grPlaceAt(slot, bid);
 }
 function grPlaceAt(slot, bid){
-  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved || (GR.q.mode || 'build') !== 'build') return;
   var q = GR.q, i;
   if(slot < 0 || slot >= q.placed.length || bid < 0 || bid >= q.bank.length) return;
   for(i = 0; i < q.placed.length; i++) if(q.placed[i] === bid) q.placed[i] = -1;
@@ -5877,7 +6192,7 @@ function grPlaceAt(slot, bid){
   grPaint();
 }
 function grSlotClick(slot){
-  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved || (GR.q.mode || 'build') !== 'build') return;
   var q = GR.q;
   if(slot < 0 || slot >= q.placed.length || q.placed[slot] < 0) return;
   q.placed[slot] = -1;
@@ -5885,7 +6200,7 @@ function grSlotClick(slot){
   grPaint();
 }
 function grClear(){
-  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved || (GR.q.mode || 'build') !== 'build') return;
   var q = GR.q, i;
   for(i = 0; i < q.placed.length; i++) q.placed[i] = -1;
   q.wrong = {}; q.wrongAny = false;
@@ -5902,7 +6217,7 @@ function grHint(){
   grPaint();
 }
 function grCheck(){
-  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved) return;
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved || (GR.q.mode || 'build') !== 'build') return;
   var q = GR.q, i, full = true, allOk = true;
   for(i = 0; i < q.placed.length; i++) if(q.placed[i] < 0){ full = false; break; }
   if(!full) return;
@@ -5913,6 +6228,32 @@ function grCheck(){
     if(!blk || blk.t !== q.answer[i]){ q.wrong[i] = 1; allOk = false; }
   }
   if(allOk){ grSolve(); return; }
+  q.wrongAny = true;
+  q.errQ++;
+  GR.bad++;
+  blip(false);
+  markWeak('gr:' + q.id, q.st.g + ' (' + q.st.f + ')', 'gram');
+  grPaint();
+}
+function grFindTap(pos){
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved || GR.q.mode !== 'find') return;
+  var q = GR.q;
+  if(pos === q.fi || pos === q.fj){ grSolve(); return; }
+  if(q.wrongBlocks[pos]) return;
+  q.wrongBlocks[pos] = 1;
+  q.wrongAny = true;
+  q.errQ++;
+  GR.bad++;
+  blip(false);
+  markWeak('gr:' + q.id, q.st.g + ' (' + q.st.f + ')', 'gram');
+  grPaint();
+}
+function grInsertPick(oi){
+  if(!GR || GR.over || GR.lock || !GR.q || GR.q.solved || GR.q.mode !== 'insert') return;
+  var q = GR.q;
+  if(oi < 0 || oi >= q.options.length || q.wrongOpts[oi]) return;
+  if(q.options[oi] === q.answer){ q.picked = oi; grSolve(); return; }
+  q.wrongOpts[oi] = 1;
   q.wrongAny = true;
   q.errQ++;
   GR.bad++;
@@ -5950,25 +6291,36 @@ function grFinish(){
   var g = (sv && sv.g) || ((st.gs && st.gs.gram) || {});
   var weak = weakTop(st, 4);
   var weakTxt = weak.length ? '<div class="mg-weak">🧠 Слабые места: ' + weak.map(function(x){ return esc(x.label) + ' ×' + x.n; }).join(' · ') + '</div>' : '';
-  var df = grDiffInfo(GR.diff), aw = GR.awGot || 0, total = GR.qs.length || GR_QS;
+  var aw = GR.awGot || 0, total = GR.qs.length || GR_QS;
   var stage = document.getElementById('grStage');
+  var s = (!GR.mix && GR.structId) ? grStructById(GR.structId) : null;
+  var df = s ? grInfoLv(s.lv) : grDiffInfo(GR.diff);
+  var title = GR.mix ? '🏗️ Партия собрана!' : '🏗️ Структура отработана!';
+  var info;
+  if(s){
+    info = df.ico + ' ' + df.name + ' · <b>' + esc(s.g) + '</b> (' + esc(s.f) + ')' +
+      '<br>' + grModeName(GR.mode) + ' · заданий: <b>' + GR.ok + '</b> из ' + total;
+  }else{
+    info = df.ico + ' Сложность: <b>' + df.name + '</b> (' + df.sub + ')' +
+      '<br>предложений: <b>' + GR.ok + '</b> из ' + total;
+  }
   if(stage){
-    stage.innerHTML = '<div class="mg-fin er-fin"><h3>🏗️ Партия собрана!</h3>' +
-      '<p>' + df.ico + ' Сложность: <b>' + df.name + '</b> (' + df.sub + ')' +
-      '<br>⭐ Очки: <b>' + GR.score + '</b> из ' + (total * 10) + ' · предложений: <b>' + GR.ok + '</b> из ' + total +
+    stage.innerHTML = '<div class="mg-fin er-fin"><h3>' + title + '</h3>' +
+      '<p>' + info +
+      '<br>⭐ Очки: <b>' + GR.score + '</b> из ' + (total * 10) +
       '<br>Ошибок и подсказок: <b>' + GR.bad + '</b> · точность: <b>' + accPct(g) + '%</b>' +
-      (GR.hideTr ? '<br>🙈 Перевод был спрятан за подсказкой (+1 ошибка за каждую)' : '') +
-      '<br>' + (aw > 0 ? '🎁 Наград получено: <b>+' + aw + '</b> (по одной за каждые ' + GR_AWARD_STEP + ' предложений)' : 'Собери ' + GR_AWARD_STEP + ' предложения — получишь награду 🎁') +
+      (GR.mode !== 'insert' && GR.hideTr ? '<br>🙈 Перевод был спрятан за подсказкой (+1 ошибка за каждую)' : '') +
+      '<br>' + (aw > 0 ? '🎁 Наград получено: <b>+' + aw + '</b> (по одной за каждые ' + GR_AWARD_STEP + ' верных заданий)' : 'Выполни ' + GR_AWARD_STEP + ' задания — получишь награду 🎁') +
       '<br>🏆 Лучший результат: <b>' + best + ' очков</b>' + (isRec ? ' — новый!' : '') + '</p>' + weakTxt +
-      '<div class="row2"><button class="btn know" data-gr="again">Ещё раз</button>' +
-      '<button class="btn" data-gr="intro">Сменить сложность</button>' +
-      '<button class="btn" data-go="scr-games">В меню</button></div></div>';
+      '<div class="row2"><button class="btn know" data-gr="again" type="button">Ещё раз</button>' +
+      (s ? '<button class="btn" data-gr="detail" type="button">К структуре</button>' : '') +
+      '<button class="btn" data-gr="intro" type="button">Сменить сложность</button>' +
+      '<button class="btn" data-go="scr-games" type="button">В меню</button></div></div>';
   }
   grPaintStat();
   fanfare();
 }
 
-/* ---------------- статистика мини-игр (для экрана «Статистика») ---------------- */
 function statSub(base, key, gs){
   var g = gs && gs[key];
   if(!g || !g.plays) return base + ' · пока не играли';
@@ -6390,6 +6742,25 @@ document.addEventListener('click', function(e){
     }
     return;
   }
+  var grContBtn = t.closest('[data-gr-cont]');
+  if(grContBtn){
+    if(GR && GR.stage === 'intro') grOpenStruct(grContBtn.getAttribute('data-gr-cont'));
+    return;
+  }
+  var grStructBtn = t.closest('[data-gr-struct]');
+  if(grStructBtn){
+    if(GR && GR.stage === 'intro') grOpenStruct(grStructBtn.getAttribute('data-gr-struct'));
+    return;
+  }
+  var grModeBtn = t.closest('[data-gr-mode]');
+  if(grModeBtn){
+    if(GR && GR.stage === 'detail') grStartMode(grModeBtn.getAttribute('data-gr-mode'));
+    return;
+  }
+  var grFindB = t.closest('[data-gr-fblk]');
+  if(grFindB){ grFindTap(+grFindB.getAttribute('data-gr-fblk')); return; }
+  var grOptB = t.closest('[data-gr-opt]');
+  if(grOptB){ grInsertPick(+grOptB.getAttribute('data-gr-opt')); return; }
   var grBlk = t.closest('[data-gr-block]');
   if(grBlk){ grSelectBlock(+grBlk.getAttribute('data-gr-block')); return; }
   var grSlot = t.closest('[data-gr-slot]');
@@ -6397,14 +6768,20 @@ document.addEventListener('click', function(e){
   var grB = t.closest('[data-gr]');
   if(grB){
     var grAct = grB.getAttribute('data-gr');
-    if(grAct === 'start' || grAct === 'again'){ grStart(); }
+    if(grAct === 'start'){ grStart(); }
+    else if(grAct === 'again'){ grAgain(); }
     else if(grAct === 'intro'){ startGram(); }
+    else if(grAct === 'detail'){ grDetailPaint(); }
     else if(grAct === 'finish'){ grFinish(); }
     else if(grAct === 'hint'){ grHint(); }
     else if(grAct === 'clear'){ grClear(); }
     else if(grAct === 'check'){ grCheck(); }
     else if(grAct === 'next'){ grNextQ(); }
     else if(grAct === 'say'){ if(GR && GR.q) A.speak(GR.q.b.join(''), 'cn'); }
+    else if(grAct === 'sayex'){
+      var exIdx = +grB.getAttribute('data-idx'), exAll = grAll(), exJ;
+      for(exJ = 0; exJ < exAll.length; exJ++) if(exAll[exJ].idx === exIdx){ A.speak(exAll[exJ].b.join(''), 'cn'); break; }
+    }
     return;
   }
   // змейка: экранный D-pad (одно нажатие = один шаг)
